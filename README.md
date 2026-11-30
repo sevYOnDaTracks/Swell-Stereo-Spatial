@@ -76,6 +76,12 @@ en mono. Les niveaux IN / OUT sont des crêtes échantillonnées, pas des true p
 
 Entrée stéréo ou mono, sortie toujours stéréo.
 
+## Licence
+
+Le plugin utilise le module de licence commun aux plugins Swell (`Source/Licence`) :
+sans clé activée, essai en cours ou pass actif, il reste muet et affiche l'écran
+d'activation. Le produit doit exister dans la boutique sous le slug `swell-spatial`.
+
 ## Compiler
 
 Windows (Visual Studio Build Tools C++ et CMake) :

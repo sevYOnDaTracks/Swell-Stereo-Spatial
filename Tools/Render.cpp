@@ -32,6 +32,7 @@ struct Stats
 int main(int argc, char** argv)
 {
     juce::ScopedJuceInitialiser_GUI init;
+    swell::Licence::unlockForTesting(); // outil hors ligne : pas d'activation
     if (argc < 4) { std::cerr << "Usage : SpatialRender entree sortie.wav <preset | largeur profondeur>\n"; return 2; }
     juce::AudioFormatManager formats;
     formats.registerBasicFormats();

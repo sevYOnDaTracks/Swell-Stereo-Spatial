@@ -157,6 +157,20 @@ int main(int argc, char** argv)
     juce::ScopedJuceInitialiser_GUI init;
     try
     {
+        // Sans licence : silence, quel que soit le réglage.
+        {
+            SpatialProcessor locked;
+            locked.setPlayConfigDetails(2, 2, 48000, 512);
+            locked.prepareToPlay(48000, 512);
+            juce::AudioBuffer<float> block(2, 512);
+            juce::Random r(1);
+            fill(block, r, 2);
+            juce::MidiBuffer midi;
+            locked.processBlock(block, midi);
+            if (!swell::Licence::licenceFile().existsAsFile())
+                require(block.getMagnitude(0, 512) == 0.f, "Le plugin sort du son sans licence");
+        }
+        swell::Licence::unlockForTesting();
         // Session : les réglages se sauvegardent et se restaurent.
         SpatialProcessor p;
         require(get(p, "width") == 100.f && get(p, "depth") == 0.f, "Les reglages par defaut ne sont pas neutres");
@@ -202,7 +216,7 @@ int main(int argc, char** argv)
         tutorialCheck(argc > 2 ? argv[2] : "");
         settingsCheck(argc > 3 ? argv[3] : "");
         if (argc > 1) capture(argv[1]);
-        std::cout << "PASS: session, presets, visite guidee, reglages, formats de pistes, entree mono et stereo, blocs variables, neutre et bypass exacts, niveaux, correlation et ecran alimentes.\n";
+        std::cout << "PASS: verrou de licence, session, presets, visite guidee, reglages, formats de pistes, entree mono et stereo, blocs variables, neutre et bypass exacts, niveaux, correlation et ecran alimentes.\n";
     }
     catch (const std::exception& e) { std::cerr << "FAIL: " << e.what() << '\n'; return 1; }
     return 0;

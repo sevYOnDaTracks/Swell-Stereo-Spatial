@@ -1,6 +1,7 @@
 #pragma once
 #include <juce_audio_utils/juce_audio_utils.h>
 #include "SpatialDSP.h"
+#include "Licence/SwellLicence.h"
 
 /** Un point du champ stéréo : la même paire d'échantillons avant et après traitement. */
 struct ScopeFrame { float inL = 0, inR = 0, outL = 0, outR = 0; };
@@ -44,6 +45,7 @@ private:
     void render(juce::AudioBuffer<float>&, bool forceBypass);
     static void publishPeak(std::atomic<float>&, float);
     SpatialDSP dsp;
+    juce::SharedResourcePointer<swell::Licence> licence;
     int scopeStride = 8, scopeCount = 0;
     juce::AbstractFifo scopeFifo{4096};
     std::array<ScopeFrame, 4096> scopeData{};

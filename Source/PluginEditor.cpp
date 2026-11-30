@@ -284,8 +284,8 @@ void SettingsOverlay::paint(juce::Graphics& g)
     line(version, 342);
 
     heading("LICENCE", 394);
-    line("Plugin Swell-audio, by @sevyondatracks.", 418);
-    line("Conditions d'utilisation et assistance : swell-audio.fr", 444, muted);
+    line(utf8("Activ\xc3\xa9""e par cl\xc3\xa9 de licence Swell (achat ou pass)."), 418);
+    line(utf8("Ta cl\xc3\xa9 et tes ordinateurs : ton espace sur swell-audio.fr"), 444, muted);
 }
 
 void SpatialEditor::showSettings(bool show)

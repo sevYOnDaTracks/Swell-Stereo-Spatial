@@ -48,6 +48,8 @@ void SpatialProcessor::render(juce::AudioBuffer<float>& b, bool forceBypass)
 {
     juce::ScopedNoDenormals noDenormals;
     const int count = b.getNumSamples();
+    // Sans licence valide (clé, essai en cours ou pass actif), le plugin ne sort que du silence.
+    if (!licence->isUnlocked()) { b.clear(); return; }
     if (count == 0 || b.getNumChannels() < 2) return;
     if (getTotalNumInputChannels() == 1) b.copyFrom(1, 0, b, 0, 0, count);
 
@@ -136,5 +138,5 @@ bool SpatialProcessor::presetUntouched() const
         && std::abs(state.getRawParameterValue("depth")->load() - preset.depth) < .05f;
 }
 
-juce::AudioProcessorEditor* SpatialProcessor::createEditor() { return new SpatialEditor(*this); }
+juce::AudioProcessorEditor* SpatialProcessor::createEditor() { return swell::LicenceGuard::attach(new SpatialEditor(*this)); }
 juce::AudioProcessor* JUCE_CALLTYPE createPluginFilter() { return new SpatialProcessor(); }
