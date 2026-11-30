@@ -1,0 +1,86 @@
+# Swell Spatial — 0.1.0
+
+Redimensionne l'image stéréo : deux potards, et un écran qui montre ce que le signal devient.
+VST3 et Standalone (Windows, macOS), AU (macOS). Aucune latence.
+
+## Commandes
+
+- **Largeur** (0–200 %) ouvre ou referme l'image. 0 % = mono, 100 % = inchangé,
+  200 % = côtés doublés. Au-delà de 100 %, une source mono s'ouvre aussi.
+- **Profondeur** (0–100 %) recule le son : premières réflexions courtes (11 à 44 ms),
+  un peu moins d'aigus, son direct légèrement en retrait. Ce n'est pas une reverb :
+  la queue s'éteint en moins de 250 ms.
+- **MONO** écoute la sortie en mono, pour vérifier ce qui reste sur un téléphone.
+- **Bypass** restitue l'entrée à l'identique, avec un fondu de quelques millisecondes.
+- **< Preset >** charge un point de départ (voir plus bas).
+- Double-clic sur un potard : Largeur 100 %, Profondeur 0 %.
+
+## Presets
+
+Des points de départ par type de source. Un preset règle Largeur et Profondeur,
+jamais Mono ni Bypass ; une étoile apparaît dès qu'un potard a bougé depuis.
+
+| Preset | Largeur | Profondeur | Intention |
+| --- | --- | --- | --- |
+| Neutre | 100 % | 0 % | Rien ne change |
+| Vocal Lead | 110 % | 8 % | Devant et au centre, juste un peu d'air |
+| Vocal Harmony | 165 % | 35 % | Larges, derrière la voix principale |
+| Ad-libs | 180 % | 22 % | Sur les côtés, le centre reste au lead |
+| Guitar | 140 % | 18 % | Ouverte, légèrement en retrait |
+| Piano | 150 % | 14 % | Large, proche |
+| Pad | 190 % | 55 % | Très large, au fond |
+| Melody Bus | 135 % | 12 % | Mélodies ouvertes autour de la voix |
+| Drum Bus | 115 % | 10 % | Un peu d'ouverture, le kick reste au centre |
+| Bass / 808 | 40 % | 0 % | Resserré, sans réflexions |
+| Master | 108 % | 0 % | Retouche légère |
+
+Le choix du preset est sauvegardé avec la session, et exposé au DAW comme programme.
+
+À l'ouverture, les réglages sont neutres : le plugin ne change rien tant qu'on n'a rien tourné.
+
+## Ce que le traitement garantit
+
+- **Compatible mono.** La largeur n'ajoute et ne retire que du « side » : la somme
+  L + R reste celle de l'entrée. La profondeur, elle, ajoute de vraies réflexions,
+  qui colorent légèrement le mono comme le ferait une pièce.
+- **Le bas reste au centre.** Sous 120 Hz, les côtés ne sont jamais amplifiés et ne
+  reçoivent aucune réflexion. Ce n'est pas un réglage.
+- **Niveau constant.** Un gain automatique lent (±6 dB au plus) maintient le niveau
+  de sortie égal à celui de l'entrée : élargir ne rend pas le son plus fort, et le
+  Bypass compare à volume égal. Il se fige sous −70 dB.
+
+## Écran
+
+Vue de dessus, l'auditeur en bas. L'angle montre où le son se place entre gauche et
+droite ; au-delà de L et de R, le signal est hors phase. La forme rose et les points
+viennent du vrai signal de sortie, le pointillé gris du signal d'entrée. L'arc rose
+de l'anneau suit Largeur. L'éloignement de la forme et les fronts derrière elle
+suivent le potard Profondeur : ils illustrent le réglage, ils ne sont pas mesurés.
+
+**Corrélation** est mesurée sur la sortie : +1 mono, 0 très large, négatif = fragile
+en mono. Les niveaux IN / OUT sont des crêtes échantillonnées, pas des true peaks.
+
+## Pistes
+
+Entrée stéréo ou mono, sortie toujours stéréo.
+
+## Compiler
+
+Windows (Visual Studio Build Tools C++ et CMake) :
+
+```powershell
+./build.ps1
+```
+
+macOS :
+
+```sh
+./build-mac.sh
+```
+
+Les binaires sont dans `build/SwellSpatial_artefacts/Release/`. Les tests
+(`SpatialDSP`, `SpatialIntegration`) tournent à la fin du script.
+
+![Swell Spatial](docs/swell-spatial-windows.png)
+
+`maquette/index.html` est la maquette d'interface d'origine (signal simulé).

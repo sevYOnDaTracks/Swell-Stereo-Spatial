@@ -1,0 +1,369 @@
+#include "PluginEditor.h"
+#include "BinaryData.h"
+
+// L'interface est dessinée dans un repère fixe de 1300 × 955, puis mise à l'échelle.
+namespace {
+constexpr float designW = 1300.f, designH = 955.f;
+// Charte Swell Lead
+const juce::Colour window{0xff1b1c20}, line{0xff2b2c30}, track{0xff34353a}, faceEdge{0xff3b3c42};
+const juce::Colour button{0xff27262b}, buttonEdge{0xff3d3e44}, bar{0xff2a2b30};
+const juce::Colour text{0xfff1f1f3}, soft{0xffc9cad0}, muted{0xffa3a4ab}, dim{0xff7d7e86};
+const juce::Colour accent{0xfffe4e8e}, accentSoft{0xfff4b3cb}, ok{0xff57d79e};
+// Le champ stéréo : l'auditeur est en (originX, originY), le centre pointe vers le haut.
+constexpr float originX = 650.f, originY = 679.f, ringRadius = 356.f, fieldRadius = 342.f;
+constexpr float pi = juce::MathConstants<float>::pi;
+
+juce::String utf8(const char* s) { return juce::String::fromUTF8(s); }
+juce::Font font(float size, bool bold = false, float kerning = 0)
+{
+    juce::Font f(juce::FontOptions(size, bold ? juce::Font::bold : juce::Font::plain));
+    f.setExtraKerningFactor(kerning);
+    return f;
+}
+void label(juce::Graphics& g, const juce::String& s, juce::Rectangle<float> r, juce::Font f, juce::Colour colour, juce::Justification align = juce::Justification::centred)
+{
+    g.setColour(colour); g.setFont(f); g.drawText(s, r, align, false);
+}
+juce::Point<float> polar(float degrees, float radius)
+{
+    const float a = degrees * pi / 180.f;
+    return {originX + radius * std::sin(a), originY - radius * std::cos(a)};
+}
+juce::Path ring(float fromDegrees, float toDegrees, float radius)
+{
+    juce::Path p;
+    p.addCentredArc(originX, originY, radius, radius, 0, fromDegrees * pi / 180.f, toDegrees * pi / 180.f, true);
+    return p;
+}
+const juce::PathStrokeType rounded(float thickness) { return {thickness, juce::PathStrokeType::curved, juce::PathStrokeType::rounded}; }
+// Distance entre l'auditeur et le bord proche / lointain du son, selon la profondeur.
+float nearEdge(float level, float depthAmount) { return depthAmount * .46f * fieldRadius * std::min(1.f, level * 5.f); }
+float farEdge(float level, float depthAmount) { return nearEdge(level, depthAmount) + level * fieldRadius * (.95f - .36f * depthAmount); }
+float meterPosition(float peak) { return juce::jlimit(0.f, 1.f, (juce::Decibels::gainToDecibels(peak, -60.f) + 48.f) / 48.f); }
+}
+
+// ───── Look ─────
+SpatialLook::SpatialLook()
+{
+    setColour(juce::ComboBox::textColourId, text);
+    setColour(juce::PopupMenu::backgroundColourId, window);
+    setColour(juce::PopupMenu::textColourId, text);
+    setColour(juce::PopupMenu::highlightedBackgroundColourId, accent);
+    setColour(juce::PopupMenu::highlightedTextColourId, juce::Colour(0xff17080e));
+}
+void SpatialLook::drawComboBox(juce::Graphics& g, int w, int h, bool, int, int, int, int, juce::ComboBox&)
+{
+    const auto r = juce::Rectangle<float>((float)w, (float)h).reduced(1);
+    g.setColour(button); g.fillRoundedRectangle(r, 9);
+    g.setColour(buttonEdge); g.drawRoundedRectangle(r, 9, 2);
+    juce::Path arrow;
+    const float x = (float)w - 30, y = (float)h * .5f;
+    arrow.startNewSubPath(x - 8, y - 4); arrow.lineTo(x, y + 4); arrow.lineTo(x + 8, y - 4);
+    g.setColour(soft); g.strokePath(arrow, rounded(2.5f));
+}
+juce::Font SpatialLook::getComboBoxFont(juce::ComboBox&) { return font(21, true); }
+void SpatialLook::positionComboBoxText(juce::ComboBox& box, juce::Label& l)
+{
+    l.setBounds(18, 0, box.getWidth() - 62, box.getHeight());
+    l.setFont(getComboBoxFont(box));
+}
+void SpatialLook::drawRotarySlider(juce::Graphics& g, int x, int y, int w, int h, float pos, float start, float end, juce::Slider& slider)
+{
+    const auto centre = juce::Rectangle<float>((float)x, (float)y, (float)w, (float)h).getCentre();
+    const float ringR = 101.f, faceR = 79.f, angle = start + pos * (end - start);
+    juce::Path full, value;
+    full.addCentredArc(centre.x, centre.y, ringR, ringR, 0, start, end, true);
+    g.setColour(track); g.strokePath(full, rounded(10));
+    if (pos > .004f)
+    {
+        value.addCentredArc(centre.x, centre.y, ringR, ringR, 0, start, angle, true);
+        g.setColour(accent); g.strokePath(value, rounded(10));
+    }
+    const auto face = juce::Rectangle<float>(faceR * 2, faceR * 2).withCentre(centre);
+    g.setGradientFill(juce::ColourGradient(juce::Colour(0xff2d2e33), centre.x, face.getY(), juce::Colour(0xff212227), centre.x, face.getBottom(), false));
+    g.fillEllipse(face);
+    g.setColour(faceEdge); g.drawEllipse(face, 2);
+    g.setColour(accent);
+    g.drawLine({centre.getPointOnCircumference(faceR - 24, angle), centre.getPointOnCircumference(faceR - 7, angle)}, 7);
+    label(g, juce::String((int)std::round(slider.getValue())) + " %", face, font(27, true), text);
+}
+void SpatialLook::drawButtonBackground(juce::Graphics& g, juce::Button& b, const juce::Colour&, bool over, bool)
+{
+    const bool main = b.getName() == "Bypass", on = b.getToggleState();
+    const auto r = b.getLocalBounds().toFloat().reduced(1);
+    const float corner = main ? 11.f : 7.f;
+    g.setColour(main && on ? accent : over ? button.brighter(.06f) : button);
+    g.fillRoundedRectangle(r, corner);
+    g.setColour(on ? accent : buttonEdge);
+    g.drawRoundedRectangle(r, corner, 2);
+}
+void SpatialLook::drawButtonText(juce::Graphics& g, juce::TextButton& b, bool, bool)
+{
+    const bool main = b.getName() == "Bypass", on = b.getToggleState();
+    label(g, b.getButtonText(), b.getLocalBounds().toFloat(), main ? font(25, true) : font(18, false, .02f),
+          main ? (on ? juce::Colour(0xff17080e) : text) : (on ? accent : soft));
+}
+
+// ───── Éditeur ─────
+SpatialEditor::SpatialEditor(SpatialProcessor& p) : AudioProcessorEditor(p), proc(p)
+{
+    setLookAndFeel(&look);
+    logo = juce::ImageCache::getFromMemory(BinaryData::swellmark_png, BinaryData::swellmark_pngSize);
+    for (auto* slider : {&width, &depth})
+    {
+        slider->setSliderStyle(juce::Slider::RotaryVerticalDrag);
+        slider->setTextBoxStyle(juce::Slider::NoTextBox, false, 0, 0);
+        slider->setRotaryParameters(pi * 1.25f, pi * 2.75f, true);
+        addAndMakeVisible(*slider);
+    }
+    width.setTitle("Largeur"); depth.setTitle("Profondeur");
+    widthLink = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(proc.state, "width", width);
+    depthLink = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(proc.state, "depth", depth);
+    width.setDoubleClickReturnValue(true, 100); depth.setDoubleClickReturnValue(true, 0);
+    bypass.setName("Bypass"); mono.setName("Mono");
+    for (auto* b : {&bypass, &mono}) { b->setClickingTogglesState(true); addAndMakeVisible(*b); }
+    bypassLink = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment>(proc.state, "bypass", bypass);
+    monoLink = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment>(proc.state, "mono", mono);
+    for (size_t i = 0; i < spatialPresets.size(); ++i) presets.addItem(spatialPresets[i].name, (int)i + 1);
+    presets.setTitle("Preset");
+    presets.onChange = [this] { if (presets.getSelectedId() > 0) proc.loadPreset(presets.getSelectedId() - 1); };
+    const int count = (int)spatialPresets.size();
+    previous.onClick = [this, count] { proc.loadPreset((proc.currentPreset.load() + count - 1) % count); };
+    next.onClick = [this, count] { proc.loadPreset((proc.currentPreset.load() + 1) % count); };
+    previous.setTitle("Preset precedent"); next.setTitle("Preset suivant");
+    for (auto* c : std::initializer_list<juce::Component*>{&presets, &previous, &next}) addAndMakeVisible(*c);
+    dots.reserve(256);
+    shownWidth = proc.state.getRawParameterValue("width")->load() / 100.f;
+    shownDepth = proc.state.getRawParameterValue("depth")->load() / 100.f;
+
+    setResizable(true, true);
+    setResizeLimits(650, 478, 1560, 1146);
+    if (auto* c = getConstrainer()) c->setFixedAspectRatio(designW / designH);
+    setSize(845, 621);
+    ScopeFrame discard; while (proc.readScope(discard)) {}
+    proc.scopeActive = true;
+    startTimerHz(30);
+}
+SpatialEditor::~SpatialEditor() { proc.scopeActive = false; stopTimer(); setLookAndFeel(nullptr); }
+
+void SpatialEditor::resized()
+{
+    scale = (float)getWidth() / designW;
+    auto place = [this](juce::Component& c, int x, int y, int w, int h)
+    {
+        c.setTransform(juce::AffineTransform());
+        c.setBounds(x, y, w, h);
+        c.setTransform(juce::AffineTransform::scale(scale));
+    };
+    place(previous, 716, 70, 44, 52);
+    place(presets, 768, 70, 240, 52);
+    place(next, 1016, 70, 44, 52);
+    place(bypass, 1083, 64, 163, 63);
+    place(width, 15, 391, 220, 220);
+    place(depth, 1065, 391, 220, 220);
+    place(mono, 1108, 743, 116, 37);
+}
+
+void SpatialEditor::refresh()
+{
+    // Chaque paire d'échantillons devient un point : l'angle dit où il se place entre
+    // gauche et droite, la longueur dit son niveau. On garde la crête par secteur.
+    std::array<float, bins> peakIn{}, peakOut{};
+    auto sector = [](std::array<float, bins>& peaks, float l, float r, Dot* dot)
+    {
+        float mid = .5f * (l + r), side = .5f * (l - r);
+        if (mid < 0) { mid = -mid; side = -side; }
+        const float level = std::pow(std::min(1.f, std::hypot(side, mid) * 1.25f), .75f);
+        const float angle = std::atan2(side, mid);
+        auto& peak = peaks[(size_t)juce::roundToInt((angle + pi * .5f) / pi * (float)(bins - 1))];
+        peak = std::max(peak, level);
+        if (dot != nullptr) { dot->angle = angle; dot->level = level; }
+    };
+    bool received = false;
+    ScopeFrame frame;
+    while (proc.readScope(frame))
+    {
+        if (!received) { dots.clear(); received = true; }
+        Dot dot{0, 0, random.nextFloat()};
+        sector(peakIn, frame.inL, frame.inR, nullptr);
+        sector(peakOut, frame.outL, frame.outR, &dot);
+        if (dots.size() < 240 && dot.level > .02f) dots.push_back(dot);
+    }
+    if (!received) dots.clear();
+    for (size_t i = 0; i < (size_t)bins; ++i)
+    {
+        levelIn[i] += (peakIn[i] - levelIn[i]) * (peakIn[i] > levelIn[i] ? .5f : .12f);
+        levelOut[i] += (peakOut[i] - levelOut[i]) * (peakOut[i] > levelOut[i] ? .5f : .12f);
+    }
+    const bool active = proc.state.getRawParameterValue("bypass")->load() < .5f;
+    const bool folded = proc.state.getRawParameterValue("mono")->load() > .5f;
+    const float targetWidth = !active ? 1.f : folded ? 0.f : proc.state.getRawParameterValue("width")->load() / 100.f;
+    const float targetDepth = active ? proc.state.getRawParameterValue("depth")->load() / 100.f : 0.f;
+    shownWidth += (targetWidth - shownWidth) * .3f;
+    shownDepth += (targetDepth - shownDepth) * .3f;
+    inLevel = std::max(proc.inputPeak.exchange(0), inLevel * .88f);
+    outLevel = std::max(proc.outputPeak.exchange(0), outLevel * .88f);
+    shownCorrelation += (proc.correlation.load() - shownCorrelation) * .3f;
+    // Le menu affiche le preset chargé ; une étoile dès qu'un potard a bougé depuis.
+    const juce::String name = juce::String(spatialPresets[(size_t)proc.currentPreset.load()].name) + (proc.presetUntouched() ? "" : " *");
+    if (presets.getText() != name) presets.setText(name, juce::dontSendNotification);
+    repaint();
+}
+
+juce::Path SpatialEditor::silhouette(const std::array<float, bins>& levels, float depthAmount, float push) const
+{
+    // Lissage entre secteurs voisins, puis bord lointain et bord proche reliés en courbe.
+    std::array<juce::Point<float>, bins> farPoints, nearPoints;
+    for (int i = 0; i < bins; ++i)
+    {
+        float sum = 0, weight = 0;
+        for (int k = -3; k <= 3; ++k)
+        {
+            const int j = i + k;
+            if (j < 0 || j >= bins) continue;
+            const float w = 4.f - (float)std::abs(k);
+            sum += levels[(size_t)j] * w; weight += w;
+        }
+        const float level = sum / weight, degrees = -90.f + 180.f * (float)i / (float)(bins - 1);
+        farPoints[(size_t)i] = polar(degrees, std::min(fieldRadius, farEdge(level, depthAmount) + push * std::min(1.f, level * 5.f)));
+        nearPoints[(size_t)(bins - 1 - i)] = polar(degrees, nearEdge(level, depthAmount));
+    }
+    juce::Path p;
+    auto curve = [&p](const std::array<juce::Point<float>, bins>& points, bool start)
+    {
+        if (start) p.startNewSubPath(points[0]); else p.lineTo(points[0]);
+        for (size_t i = 1; i + 1 < points.size(); ++i) p.quadraticTo(points[i], (points[i] + points[i + 1]) * .5f);
+        p.lineTo(points.back());
+    };
+    curve(farPoints, true);
+    curve(nearPoints, false);
+    p.closeSubPath();
+    return p;
+}
+
+void SpatialEditor::drawField(juce::Graphics& g, bool active)
+{
+    // zones hors phase, au-delà de L et de R
+    for (float sign : {-1.f, 1.f})
+    {
+        juce::Path zone;
+        zone.addPieSegment(originX - fieldRadius, originY - fieldRadius, fieldRadius * 2, fieldRadius * 2, sign * pi * .25f, sign * pi * .5f, 0);
+        g.setColour(juce::Colours::black.withAlpha(.16f)); g.fillPath(zone);
+    }
+    // grille : arcs de distance, axes L / C / R
+    g.setColour(line);
+    for (float f : {1.f / 3.f, 2.f / 3.f}) g.strokePath(ring(-90, 90, fieldRadius * f), juce::PathStrokeType(1.5f));
+    for (float d : {-45.f, 0.f, 45.f}) g.drawLine({{originX, originY}, polar(d, fieldRadius)}, 1.5f);
+    g.drawLine(originX - ringRadius + 8, originY, originX + ringRadius - 8, originY, 1.5f);
+
+    {
+        juce::Graphics::ScopedSaveState clip(g);
+        g.reduceClipRegion(juce::Rectangle<float>(originX - ringRadius, originY - ringRadius - 10, ringRadius * 2, ringRadius + 10).toNearestInt());
+
+        // le signal d'entrée, en fantôme
+        const float dashes[]{6.f, 7.f};
+        juce::Path ghost;
+        juce::PathStrokeType(2).createDashedStroke(ghost, silhouette(levelIn, 0, 0), dashes, 2);
+        g.setColour(juce::Colour(0xff5c5d65)); g.fillPath(ghost);
+
+        // les réflexions : des fronts qui s'éloignent derrière le son
+        if (active)
+            for (int k = 3; k >= 1; --k)
+            {
+                g.setColour(accent.withAlpha(.34f / (float)k * std::min(1.f, shownDepth * 2.2f)));
+                g.strokePath(silhouette(levelOut, shownDepth, (float)k * 30.f * shownDepth), juce::PathStrokeType(2));
+            }
+
+        // le signal de sortie
+        const auto shape = silhouette(levelOut, shownDepth, 0);
+        const auto fill = active ? accent : juce::Colour(0xffa0a0aa);
+        g.setGradientFill(juce::ColourGradient(fill.withAlpha(active ? .14f : .06f), originX, originY, fill.withAlpha(active ? .52f : .22f), originX, originY - ringRadius, true));
+        g.fillPath(shape);
+        if (active) { g.setColour(accent.withAlpha(.16f)); g.strokePath(shape, rounded(11)); }
+        g.setColour(active ? accent : juce::Colour(0xff8a8b93)); g.strokePath(shape, rounded(3));
+        g.setColour(active ? accentSoft.withAlpha(.6f) : juce::Colour(0xffc8c8d2).withAlpha(.35f));
+        for (const auto& d : dots)
+        {
+            const float radius = nearEdge(d.level, shownDepth) + d.level * fieldRadius * (.95f - .36f * shownDepth) * (.55f + .45f * d.spread);
+            g.fillRect(originX + std::sin(d.angle) * radius - 1.f, originY - std::cos(d.angle) * radius - 1.f, 2.2f, 2.2f);
+        }
+    }
+
+    // anneau : la piste grise du Lead ; en rose, l'ouverture donnée par LARGEUR
+    const float open = shownWidth * 45.f; // 100 % = L et R, 200 % = hors phase
+    g.setColour(track); g.strokePath(ring(-90, 90, ringRadius), rounded(12));
+    if (open > .5f) { g.setColour(active ? accent : juce::Colour(0xff77787f)); g.strokePath(ring(-open, open, ringRadius), rounded(12)); }
+
+    // l'auditeur
+    g.setColour(text); g.fillEllipse(originX - 9, originY - 9, 18, 18);
+    g.setColour(juce::Colour(0xff6a6b72)); g.strokePath(ring(-90, 90, 17), juce::PathStrokeType(2));
+
+    // repères
+    auto mark = [&g](const juce::String& s, juce::Point<float> at, juce::Font f, juce::Colour c) { label(g, s, juce::Rectangle<float>(120, 30).withCentre(at), f, c); };
+    mark("C", polar(0, ringRadius + 32), font(20, true), soft);
+    mark("L", polar(-45, ringRadius + 34), font(20, true), soft);
+    mark("R", polar(45, ringRadius + 34), font(20, true), soft);
+    mark("hors phase", {originX - ringRadius * .7f, originY - 18}, font(15), dim);
+    mark("hors phase", {originX + ringRadius * .7f, originY - 18}, font(15), dim);
+    label(g, "loin", {originX + 10, originY - fieldRadius + 4, 80, 24}, font(15), dim, juce::Justification::centredLeft);
+    label(g, "proche", {originX + 26, originY + 4, 80, 24}, font(15), dim, juce::Justification::centredLeft);
+}
+
+void SpatialEditor::drawMeters(juce::Graphics& g)
+{
+    const float y = 873;
+    auto level = [&](float x, float w, float amount, juce::Colour colour)
+    {
+        g.setColour(bar); g.fillRoundedRectangle(x, y, w, 14, 7);
+        if (amount > .01f) { g.setColour(colour); g.fillRoundedRectangle(x, y, std::max(14.f, w * amount), 14, 7); }
+    };
+    label(g, "IN", {77, y - 6, 70, 26}, font(18), soft, juce::Justification::centredLeft);
+    level(157, 267, meterPosition(inLevel), juce::Colour(0xffb7b7c1));
+    label(g, "CORR", {478, y - 6, 80, 26}, font(18), soft, juce::Justification::centredLeft);
+    g.setColour(bar); g.fillRoundedRectangle(560, y, 265, 14, 7);
+    g.setColour(juce::Colour(0xff45464c)); g.fillRect(692.f, y - 5, 2.f, 24.f);
+    g.setColour(accent); g.fillEllipse(560 + 265 * (shownCorrelation + 1) * .5f - 8, y - 1, 16, 16);
+    label(g, "OUT", {880, y - 6, 70, 26}, font(18), soft, juce::Justification::centredLeft);
+    level(960, 267, meterPosition(outLevel), juce::Colour(0xffeeeef0));
+}
+
+void SpatialEditor::paint(juce::Graphics& g)
+{
+    g.fillAll(window);
+    g.addTransform(juce::AffineTransform::scale(scale));
+    const bool active = proc.state.getRawParameterValue("bypass")->load() < .5f;
+    const auto left = juce::Justification::centredLeft;
+
+    // en-tête, commun à la gamme Swell
+    g.setOpacity(1);
+    g.drawImage(logo, {56, 56, 72, 65}, juce::RectanglePlacement::centred);
+    label(g, "swell", {147, 42, 160, 56}, font(46, true), text, left);
+    label(g, "AUDIO", {148, 101, 160, 24}, font(16, false, .32f), soft, left);
+    g.setColour(line); g.fillRect(306.f, 57.f, 2.f, 74.f);
+    label(g, "SPATIAL", {338, 58, 500, 64}, font(48, true, .24f), text, left);
+    g.setColour(line); g.fillRect(0.f, 176.f, designW, 2.f);
+
+    label(g, utf8("Ta st\xc3\xa9r\xc3\xa9o \xc3\xa0 la bonne taille. Le centre intact."), {0, 193, designW, 30}, font(21, false, .02f), muted);
+    label(g, "LARGEUR", {0, 342, 250, 32}, font(23, true, .04f), text);
+    label(g, "Ouvre l'image", {0, 626, 250, 30}, font(19, false, .02f), muted);
+    label(g, "PROFONDEUR", {1050, 342, 250, 32}, font(23, true, .04f), text);
+    label(g, "Recule le son", {1050, 626, 250, 30}, font(19, false, .02f), muted);
+
+    drawField(g, active);
+
+    // sous l'écran : le bas protégé, et la phase mesurée sur la sortie
+    g.setColour(ok); g.fillEllipse(77, 754, 15, 15);
+    label(g, utf8("bas centr\xc3\xa9 sous 120 Hz"), {103, 748, 300, 28}, font(18), soft, left);
+    juce::String phase = utf8("Corr\xc3\xa9lation : \xe2\x80\x94");
+    if (outLevel > .003f)
+    {
+        const bool fragile = shownCorrelation < 0;
+        phase = utf8("Corr\xc3\xa9lation : ") + (fragile ? utf8("\xe2\x88\x92") : juce::String("+")) + juce::String(std::abs(shownCorrelation), 2)
+              + utf8("  \xc2\xb7  ") + (fragile ? "fragile en mono" : "compatible mono");
+    }
+    label(g, phase, {300, 747, 700, 30}, font(21, false, .02f), accent);
+
+    g.setColour(line); g.fillRect(0.f, 832.f, designW, 2.f);
+    drawMeters(g);
+    label(g, "v" JucePlugin_VersionString " / by @sevyondatracks", {868, 920, 400, 24}, font(17, false, .02f), dim, juce::Justification::centredRight);
+}
