@@ -26,3 +26,9 @@ target_include_directories(SpatialIntegrationTest PRIVATE "${juce_SOURCE_DIR}/mo
 target_compile_definitions(SpatialIntegrationTest PRIVATE JUCE_GLOBAL_MODULE_SETTINGS_INCLUDED=1)
 target_link_libraries(SpatialIntegrationTest PRIVATE SwellSpatial SpatialAssets)
 add_test(NAME SpatialIntegration COMMAND SpatialIntegrationTest)
+# Outil : passe un fichier audio dans le plugin hors DAW (voir Tools/Render.cpp).
+juce_add_console_app(SpatialRender PRODUCT_NAME "SpatialRender")
+target_sources(SpatialRender PRIVATE Tools/Render.cpp)
+target_include_directories(SpatialRender PRIVATE "${juce_SOURCE_DIR}/modules")
+target_compile_definitions(SpatialRender PRIVATE JUCE_GLOBAL_MODULE_SETTINGS_INCLUDED=1)
+target_link_libraries(SpatialRender PRIVATE SwellSpatial SpatialAssets)

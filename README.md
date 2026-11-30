@@ -15,6 +15,18 @@ VST3 et Standalone (Windows, macOS), AU (macOS). Aucune latence.
 - **< Preset >** charge un point de départ (voir plus bas).
 - Double-clic sur un potard : Largeur 100 %, Profondeur 0 %.
 
+## Première ouverture et réglages
+
+- **Visite guidée** : à la première ouverture sur une machine, cinq étapes présentent
+  l'écran, les deux potards, les presets et le garde-fou mono. « Passer » la ferme ;
+  elle ne revient plus toute seule.
+- **Réglages** (bouton aux trois curseurs, dans l'en-tête) : couleur d'accent
+  (Rose, Lavande, Ambre, Menthe, Bleu), taille de la fenêtre, version, licence, et
+  « Revoir la visite ».
+- **Taille** : la fenêtre se redimensionne par le coin en gardant ses proportions,
+  de 650 à 1560 px de large ; toute l'interface suit. La taille et la couleur sont
+  mémorisées par machine, pas par session.
+
 ## Presets
 
 Des points de départ par type de source. Un preset règle Largeur et Profondeur,
@@ -80,6 +92,18 @@ macOS :
 
 Les binaires sont dans `build/SwellSpatial_artefacts/Release/`. Les tests
 (`SpatialDSP`, `SpatialIntegration`) tournent à la fin du script.
+
+## Essayer sans DAW
+
+`SpatialRender` passe un fichier audio (WAV, FLAC, OGG, AIFF) dans le plugin et
+affiche le niveau, la somme mono, la corrélation et la crête avant/après :
+
+```powershell
+./build/SpatialRender_artefacts/Release/SpatialRender.exe entree.wav sortie.wav "Pad"
+```
+
+Ou avec des valeurs : `SpatialRender entree.wav sortie.wav 180 40` (largeur, profondeur).
+Élargir fait monter les crêtes même à niveau constant : garder un peu de marge.
 
 ![Swell Spatial](docs/swell-spatial-windows.png)
 

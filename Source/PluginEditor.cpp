@@ -8,7 +8,21 @@ constexpr float designW = 1300.f, designH = 955.f;
 const juce::Colour window{0xff1b1c20}, line{0xff2b2c30}, track{0xff34353a}, faceEdge{0xff3b3c42};
 const juce::Colour button{0xff27262b}, buttonEdge{0xff3d3e44}, bar{0xff2a2b30};
 const juce::Colour text{0xfff1f1f3}, soft{0xffc9cad0}, muted{0xffa3a4ab}, dim{0xff7d7e86};
-const juce::Colour accent{0xfffe4e8e}, accentSoft{0xfff4b3cb}, ok{0xff57d79e};
+const juce::Colour ok{0xff57d79e};
+// Couleur d'accent : un choix de l'utilisateur, parmi les teintes de la gamme Swell.
+struct Theme { const char* name; juce::uint32 accent, soft; };
+const Theme themes[]{
+    {"Rose", 0xfffe4e8e, 0xfff4b3cb},
+    {"Lavande", 0xffa9b4ff, 0xffd9deff},
+    {"Ambre", 0xfff4b765, 0xfff9dcb0},
+    {"Menthe", 0xff4fd6a5, 0xffb5efd8},
+    {"Bleu", 0xff6ec1ea, 0xffbfe4f6},
+};
+constexpr int themeCount = (int)std::size(themes);
+juce::Colour accent{themes[0].accent}, accentSoft{themes[0].soft};
+// Tailles proposées dans les réglages (largeur en pixels ; la hauteur suit).
+const int windowWidths[]{650, 845, 1040, 1300};
+const char* const windowNames[]{"Petite", "Moyenne", "Grande", "Maxi"};
 // Le champ stéréo : l'auditeur est en (originX, originY), le centre pointe vers le haut.
 constexpr float originX = 650.f, originY = 679.f, ringRadius = 356.f, fieldRadius = 342.f;
 constexpr float pi = juce::MathConstants<float>::pi;
@@ -89,22 +103,224 @@ void SpatialLook::drawRotarySlider(juce::Graphics& g, int x, int y, int w, int h
 }
 void SpatialLook::drawButtonBackground(juce::Graphics& g, juce::Button& b, const juce::Colour&, bool over, bool)
 {
-    const bool main = b.getName() == "Bypass", on = b.getToggleState();
+    const bool main = b.getName() == "Bypass", primary = b.getName() == "Primary", on = b.getToggleState();
     const auto r = b.getLocalBounds().toFloat().reduced(1);
     const float corner = main ? 11.f : 7.f;
-    g.setColour(main && on ? accent : over ? button.brighter(.06f) : button);
+    g.setColour(primary ? (over ? accent.brighter(.12f) : accent) : main && on ? accent : over ? button.brighter(.06f) : button);
     g.fillRoundedRectangle(r, corner);
-    g.setColour(on ? accent : buttonEdge);
+    g.setColour(on || primary ? accent : buttonEdge);
     g.drawRoundedRectangle(r, corner, 2);
 }
 void SpatialLook::drawButtonText(juce::Graphics& g, juce::TextButton& b, bool, bool)
 {
-    const bool main = b.getName() == "Bypass", on = b.getToggleState();
+    const bool main = b.getName() == "Bypass", primary = b.getName() == "Primary", on = b.getToggleState();
+    if (primary) { label(g, b.getButtonText(), b.getLocalBounds().toFloat(), font(19, true), juce::Colour(0xff17080e)); return; }
+    if (b.getName() == "Settings")
+    {
+        // trois curseurs : l'icône des réglages
+        const auto c = b.getLocalBounds().toFloat().getCentre();
+        const float knobs[]{5.f, -6.f, 2.f};
+        for (int i = 0; i < 3; ++i)
+        {
+            const float y = c.y + (float)(i - 1) * 9.f;
+            g.setColour(soft); g.fillRoundedRectangle(c.x - 12, y - 1, 24, 2, 1);
+            g.setColour(accent); g.fillEllipse(c.x + knobs[i] - 3.5f, y - 3.5f, 7, 7);
+        }
+        return;
+    }
     label(g, b.getButtonText(), b.getLocalBounds().toFloat(), main ? font(25, true) : font(18, false, .02f),
           main ? (on ? juce::Colour(0xff17080e) : text) : (on ? accent : soft));
 }
 
+// ───── Visite guidée ─────
+namespace {
+struct TutorialStep { const char* title; const char* body; juce::Rectangle<float> focus, card; };
+const TutorialStep tutorialSteps[]{
+    {"L'\xc3\xa9""cran",
+     "Ton son vu de dessus : toi en bas, la gauche et la droite de chaque c\xc3\xb4t\xc3\xa9. "
+     "La forme rose, c'est ce qui sort. Le pointill\xc3\xa9 gris, c'est ce qui entre.",
+     {270, 268, 760, 440}, {390, 722, 520, 232}},
+    {"Largeur",
+     "Tourne pour ouvrir ou resserrer l'image. 100 % ne change rien, 0 % donne du mono. "
+     "Le grave reste toujours au centre. Double-clic pour revenir \xc3\xa0 100 %.",
+     {5, 326, 240, 340}, {268, 396, 520, 232}},
+    {"Profondeur",
+     "Recule le son derri\xc3\xa8re le mix, comme s'il s'\xc3\xa9loignait dans la pi\xc3\xa8""ce. "
+     "Ce n'est pas une reverb : rien ne tra\xc3\xaene.",
+     {1055, 326, 240, 340}, {512, 396, 520, 232}},
+    {"Presets",
+     "Pas envie de chercher ? Choisis ta source (voix, guitare, pad...) et pars de l\xc3\xa0. "
+     "Une \xc3\xa9toile appara\xc3\xaet d\xc3\xa8s que tu retouches un potard.",
+     {704, 58, 368, 76}, {628, 156, 520, 232}},
+    {"Le garde-fou mono",
+     "CORR mesure la phase. Tant que le point rose reste \xc3\xa0 droite du trait, ton son tient "
+     "sur un t\xc3\xa9l\xc3\xa9phone ou en club. Le bouton MONO te le fait entendre.",
+     {56, 730, 1188, 172}, {390, 510, 520, 232}},
+};
+constexpr int tutorialCount = (int)std::size(tutorialSteps);
+}
+
+TutorialOverlay::TutorialOverlay()
+{
+    next.setName("Primary");
+    skip.onClick = [this] { if (onFinished) onFinished(); };
+    next.onClick = [this] { if (step + 1 < tutorialCount) showStep(step + 1); else if (onFinished) onFinished(); };
+    addAndMakeVisible(skip); addAndMakeVisible(next);
+    setInterceptsMouseClicks(true, true); // la visite bloque les réglages derrière elle
+    setTitle("Visite guidee");
+}
+void TutorialOverlay::start() { showStep(0); }
+void TutorialOverlay::showStep(int index)
+{
+    step = juce::jlimit(0, tutorialCount - 1, index);
+    const bool last = step == tutorialCount - 1;
+    next.setButtonText(last ? "C'est parti" : "Suivant");
+    skip.setVisible(!last);
+    resized();
+    repaint();
+}
+void TutorialOverlay::resized()
+{
+    const auto card = tutorialSteps[step].card.toNearestInt();
+    skip.setBounds(card.getX() + 24, card.getBottom() - 58, 120, 38);
+    next.setBounds(card.getRight() - 24 - 170, card.getBottom() - 58, 170, 38);
+}
+void TutorialOverlay::paint(juce::Graphics& g)
+{
+    const auto& current = tutorialSteps[step];
+    // voile sombre, percé autour de la zone expliquée
+    juce::Path veil;
+    veil.addRectangle(getLocalBounds().toFloat());
+    veil.addRoundedRectangle(current.focus, 16);
+    veil.setUsingNonZeroWinding(false);
+    g.setColour(juce::Colour(0xff0a0a0c).withAlpha(.78f)); g.fillPath(veil);
+    g.setColour(accent); g.drawRoundedRectangle(current.focus, 16, 3);
+
+    g.setColour(window); g.fillRoundedRectangle(current.card, 14);
+    g.setColour(buttonEdge); g.drawRoundedRectangle(current.card, 14, 2);
+    const auto inner = current.card.reduced(24, 18);
+    label(g, juce::String(step + 1) + " / " + juce::String(tutorialCount), inner.withHeight(22), font(16, false, .04f), accent, juce::Justification::centredLeft);
+    label(g, utf8(current.title), inner.withTrimmedTop(24).withHeight(32), font(25, true), text, juce::Justification::centredLeft);
+    juce::AttributedString body;
+    body.append(utf8(current.body), font(18.5f), soft);
+    body.setLineSpacing(4);
+    body.draw(g, inner.withTrimmedTop(64).withTrimmedBottom(56));
+}
+
 // ───── Éditeur ─────
+namespace {
+// Réglage propre à la machine (pas à la session) : la visite ne s'ouvre seule qu'une fois.
+juce::PropertiesFile::Options settingsLocation()
+{
+    juce::PropertiesFile::Options o;
+    o.applicationName = "Swell Spatial"; o.folderName = "Swell-audio"; o.filenameSuffix = ".settings";
+    o.osxLibrarySubFolder = "Application Support";
+    return o;
+}
+}
+// ───── Réglages ─────
+SettingsOverlay::SettingsOverlay()
+{
+    for (size_t i = 0; i < sizes.size(); ++i)
+    {
+        sizes[i].setButtonText(windowNames[i]);
+        sizes[i].onClick = [this, i] { if (onSize) onSize(windowWidths[i]); };
+        addAndMakeVisible(sizes[i]);
+    }
+    close.setName("Primary");
+    tour.onClick = [this] { if (onTutorial) onTutorial(); };
+    close.onClick = [this] { if (onClose) onClose(); };
+    addAndMakeVisible(tour); addAndMakeVisible(close);
+    setTitle("Reglages");
+}
+namespace {
+const juce::Rectangle<float> settingsCard{340, 180, 620, 595};
+juce::Rectangle<float> swatch(int index) { return {settingsCard.getX() + 30 + (float)index * 62, settingsCard.getY() + 108, 44, 44}; }
+}
+void SettingsOverlay::update(int themeIndex, int windowWidth, const juce::String& versionLine)
+{
+    theme = themeIndex; version = versionLine;
+    for (size_t i = 0; i < sizes.size(); ++i) sizes[i].setToggleState(std::abs(windowWidth - windowWidths[i]) <= 2, juce::dontSendNotification);
+    repaint();
+}
+void SettingsOverlay::resized()
+{
+    const auto card = settingsCard.toNearestInt();
+    for (int i = 0; i < (int)sizes.size(); ++i) sizes[(size_t)i].setBounds(card.getX() + 30 + i * 143, card.getY() + 216, 131, 40);
+    tour.setBounds(card.getX() + 30, card.getBottom() - 64, 200, 40);
+    close.setBounds(card.getRight() - 30 - 150, card.getBottom() - 64, 150, 40);
+}
+void SettingsOverlay::mouseDown(const juce::MouseEvent& e)
+{
+    for (int i = 0; i < themeCount; ++i)
+        if (swatch(i).expanded(6).contains(e.position)) { if (onTheme) onTheme(i); return; }
+    if (!settingsCard.contains(e.position) && onClose) onClose(); // clic à côté : on ferme
+}
+void SettingsOverlay::paint(juce::Graphics& g)
+{
+    g.fillAll(juce::Colour(0xff0a0a0c).withAlpha(.78f));
+    g.setColour(window); g.fillRoundedRectangle(settingsCard, 16);
+    g.setColour(buttonEdge); g.drawRoundedRectangle(settingsCard, 16, 2);
+    const float x = settingsCard.getX() + 30, w = settingsCard.getWidth() - 60, top = settingsCard.getY();
+    const auto left = juce::Justification::centredLeft;
+    auto heading = [&](const juce::String& s, float y) { label(g, s, {x, top + y, w, 22}, font(15, true, .12f), dim, left); };
+    auto line = [&](const juce::String& s, float y, juce::Colour c = soft) { label(g, s, {x, top + y, w, 26}, font(18.5f), c, left); };
+
+    label(g, utf8("R\xc3\xa9glages"), {x, top + 22, w, 36}, font(27, true), text, left);
+
+    heading("COULEUR", 76);
+    for (int i = 0; i < themeCount; ++i)
+    {
+        const auto r = swatch(i);
+        g.setColour(juce::Colour(themes[i].accent)); g.fillEllipse(r.reduced(5));
+        if (i == theme) { g.setColour(text); g.drawEllipse(r, 2.5f); }
+    }
+    label(g, themes[theme].name, {swatch(themeCount).getX() + 6, swatch(0).getY(), 200, 44}, font(18.5f), soft, left);
+
+    heading(utf8("TAILLE DE LA FEN\xc3\x8aTRE"), 184);
+    line(utf8("Tu peux aussi tirer le coin de la fen\xc3\xaatre : la taille est m\xc3\xa9moris\xc3\xa9""e."), 266, muted);
+
+    heading("VERSION", 318);
+    line(version, 342);
+
+    heading("LICENCE", 394);
+    line("Plugin Swell-audio, by @sevyondatracks.", 418);
+    line("Conditions d'utilisation et assistance : swell-audio.fr", 444, muted);
+}
+
+void SpatialEditor::showSettings(bool show)
+{
+    if (show)
+    {
+        juce::String line = "Swell Spatial " JucePlugin_VersionString;
+        if (proc.wrapperType != juce::AudioProcessor::wrapperType_Undefined)
+            line << utf8("  \xc2\xb7  ") << juce::AudioProcessor::getWrapperTypeDescription(proc.wrapperType);
+        line << utf8("  \xc2\xb7  ") << juce::SystemStats::getJUCEVersion();
+        settingsPanel.update(themeIndex, getWidth(), line);
+        settingsPanel.toFront(false);
+    }
+    settingsPanel.setVisible(show);
+}
+void SpatialEditor::applyTheme(int index, bool remember)
+{
+    themeIndex = juce::jlimit(0, themeCount - 1, index);
+    accent = juce::Colour(themes[themeIndex].accent);
+    accentSoft = juce::Colour(themes[themeIndex].soft);
+    look.setColour(juce::PopupMenu::highlightedBackgroundColourId, accent);
+    if (remember)
+    {
+        juce::PropertiesFile settings(settingsLocation());
+        settings.setValue("theme", themeIndex);
+        settings.saveIfNeeded();
+    }
+    if (settingsPanel.isVisible()) showSettings(true);
+    repaint();
+}
+void SpatialEditor::showTutorial(bool show)
+{
+    if (show) { tutorial.start(); tutorial.toFront(false); }
+    tutorial.setVisible(show);
+}
 SpatialEditor::SpatialEditor(SpatialProcessor& p) : AudioProcessorEditor(p), proc(p)
 {
     setLookAndFeel(&look);
@@ -132,6 +348,22 @@ SpatialEditor::SpatialEditor(SpatialProcessor& p) : AudioProcessorEditor(p), pro
     next.onClick = [this, count] { proc.loadPreset((proc.currentPreset.load() + 1) % count); };
     previous.setTitle("Preset precedent"); next.setTitle("Preset suivant");
     for (auto* c : std::initializer_list<juce::Component*>{&presets, &previous, &next}) addAndMakeVisible(*c);
+    gear.setName("Settings"); gear.setTitle("Reglages");
+    gear.onClick = [this] { showSettings(true); };
+    addAndMakeVisible(gear);
+    addChildComponent(settingsPanel);
+    settingsPanel.onTheme = [this](int index) { applyTheme(index); };
+    settingsPanel.onSize = [this](int w) { setSize(w, juce::roundToInt((float)w * designH / designW)); showSettings(true); };
+    settingsPanel.onClose = [this] { showSettings(false); };
+    settingsPanel.onTutorial = [this] { showSettings(false); showTutorial(true); };
+    addChildComponent(tutorial);
+    tutorial.onFinished = [this]
+    {
+        showTutorial(false);
+        juce::PropertiesFile settings(settingsLocation());
+        settings.setValue("tutorialSeen", true);
+        settings.saveIfNeeded();
+    };
     dots.reserve(256);
     shownWidth = proc.state.getRawParameterValue("width")->load() / 100.f;
     shownDepth = proc.state.getRawParameterValue("depth")->load() / 100.f;
@@ -139,12 +371,30 @@ SpatialEditor::SpatialEditor(SpatialProcessor& p) : AudioProcessorEditor(p), pro
     setResizable(true, true);
     setResizeLimits(650, 478, 1560, 1146);
     if (auto* c = getConstrainer()) c->setFixedAspectRatio(designW / designH);
-    setSize(845, 621);
+    // Couleur et taille de fenêtre sont retrouvées telles que l'utilisateur les a laissées.
+    {
+        juce::PropertiesFile settings(settingsLocation());
+        applyTheme(settings.getIntValue("theme", 0), false);
+        savedWidth = juce::jlimit(650, 1560, settings.getIntValue("width", 845));
+    }
+    setSize(savedWidth, juce::roundToInt((float)savedWidth * designH / designW));
     ScopeFrame discard; while (proc.readScope(discard)) {}
     proc.scopeActive = true;
+    refresh(); // le menu de presets et l'écran sont justes dès la première image
     startTimerHz(30);
+    if (!juce::PropertiesFile(settingsLocation()).getBoolValue("tutorialSeen", false)) showTutorial(true);
 }
-SpatialEditor::~SpatialEditor() { proc.scopeActive = false; stopTimer(); setLookAndFeel(nullptr); }
+SpatialEditor::~SpatialEditor()
+{
+    proc.scopeActive = false; stopTimer();
+    if (getWidth() != savedWidth)
+    {
+        juce::PropertiesFile settings(settingsLocation());
+        settings.setValue("width", getWidth());
+        settings.saveIfNeeded();
+    }
+    setLookAndFeel(nullptr);
+}
 
 void SpatialEditor::resized()
 {
@@ -155,6 +405,9 @@ void SpatialEditor::resized()
         c.setBounds(x, y, w, h);
         c.setTransform(juce::AffineTransform::scale(scale));
     };
+    place(gear, 652, 70, 44, 52);
+    place(tutorial, 0, 0, (int)designW, (int)designH);
+    place(settingsPanel, 0, 0, (int)designW, (int)designH);
     place(previous, 716, 70, 44, 52);
     place(presets, 768, 70, 240, 52);
     place(next, 1016, 70, 44, 52);

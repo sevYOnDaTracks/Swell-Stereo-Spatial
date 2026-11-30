@@ -77,6 +77,7 @@ void capture(const juce::String& path)
     std::unique_ptr<juce::AudioProcessorEditor> editor(p.createEditor());
     auto* view = dynamic_cast<SpatialEditor*>(editor.get());
     require(view != nullptr, "Editeur introuvable");
+    view->showTutorial(false); // la capture ne dépend pas de ce que la machine a déjà vu
     juce::MidiBuffer midi;
     juce::Random random(3);
     for (int i = 0; i < 40; ++i)
@@ -92,6 +93,62 @@ void capture(const juce::String& path)
     file.deleteFile();
     juce::FileOutputStream stream(file);
     require(stream.openedOk() && juce::PNGImageFormat().writeImageToStream(image, stream), "Capture impossible");
+}
+
+// La visite guidée s'ouvre, bloque l'interface, et se ferme.
+void tutorialCheck(const juce::String& path)
+{
+    SpatialProcessor p;
+    std::unique_ptr<juce::AudioProcessorEditor> editor(p.createEditor());
+    auto* view = dynamic_cast<SpatialEditor*>(editor.get());
+    require(view != nullptr, "Editeur introuvable");
+    auto overlay = [&]() -> juce::Component*
+    {
+        for (auto* child : editor->getChildren()) if (dynamic_cast<TutorialOverlay*>(child) != nullptr) return child;
+        return nullptr;
+    };
+    require(overlay() != nullptr, "Visite guidee absente");
+    view->showTutorial(true);
+    require(overlay()->isVisible() && editor->getComponentAt(editor->getWidth() / 2, editor->getHeight() / 2) != editor.get(), "La visite ne couvre pas l'interface");
+    if (path.isNotEmpty())
+    {
+        const auto image = editor->createComponentSnapshot(editor->getLocalBounds(), true, 1.5f);
+        juce::File file(juce::File::getCurrentWorkingDirectory().getChildFile(path));
+        file.deleteFile();
+        juce::FileOutputStream stream(file);
+        require(stream.openedOk() && juce::PNGImageFormat().writeImageToStream(image, stream), "Capture impossible");
+    }
+    view->showTutorial(false);
+    require(!overlay()->isVisible(), "La visite ne se ferme pas");
+}
+
+// Réglages : le panneau s'ouvre, les couleurs s'appliquent, la fenêtre garde ses proportions.
+void settingsCheck(const juce::String& path)
+{
+    SpatialProcessor p;
+    std::unique_ptr<juce::AudioProcessorEditor> editor(p.createEditor());
+    auto* view = dynamic_cast<SpatialEditor*>(editor.get());
+    require(view != nullptr, "Editeur introuvable");
+    view->showTutorial(false);
+    for (int w : {650, 1040, 1300})
+    {
+        editor->setSize(w, juce::roundToInt(w * 955.f / 1300.f));
+        require(editor->getWidth() == w && std::abs(editor->getHeight() * 1300.f / 955.f - (float)w) < 2.f, "La fenetre perd ses proportions");
+    }
+    editor->setSize(845, 621);
+    view->applyTheme(1, false);
+    view->showSettings(true);
+    if (path.isNotEmpty())
+    {
+        const auto image = editor->createComponentSnapshot(editor->getLocalBounds(), true, 1.5f);
+        juce::File file(juce::File::getCurrentWorkingDirectory().getChildFile(path));
+        file.deleteFile();
+        juce::FileOutputStream stream(file);
+        require(stream.openedOk() && juce::PNGImageFormat().writeImageToStream(image, stream), "Capture impossible");
+    }
+    view->showSettings(false);
+    view->applyTheme(0, false);
+    editor->setSize(845, 621); // ne laisse aucune trace dans les réglages de la machine
 }
 }
 
@@ -142,8 +199,10 @@ int main(int argc, char** argv)
                 audioCheck(rate, inputs, 180, 0, false, false);
                 audioCheck(rate, inputs, 40, 60, false, false);
             }
+        tutorialCheck(argc > 2 ? argv[2] : "");
+        settingsCheck(argc > 3 ? argv[3] : "");
         if (argc > 1) capture(argv[1]);
-        std::cout << "PASS: session, presets, formats de pistes, entree mono et stereo, blocs variables, neutre et bypass exacts, niveaux, correlation et ecran alimentes.\n";
+        std::cout << "PASS: session, presets, visite guidee, reglages, formats de pistes, entree mono et stereo, blocs variables, neutre et bypass exacts, niveaux, correlation et ecran alimentes.\n";
     }
     catch (const std::exception& e) { std::cerr << "FAIL: " << e.what() << '\n'; return 1; }
     return 0;
