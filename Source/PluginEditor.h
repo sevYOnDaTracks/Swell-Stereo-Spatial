@@ -10,6 +10,8 @@ public:
     void drawComboBox(juce::Graphics&, int, int, bool, int, int, int, int, juce::ComboBox&) override;
     juce::Font getComboBoxFont(juce::ComboBox&) override;
     void positionComboBoxText(juce::ComboBox&, juce::Label&) override;
+    juce::Rectangle<int> getTooltipBounds(const juce::String&, juce::Point<int>, juce::Rectangle<int>) override;
+    void drawTooltip(juce::Graphics&, const juce::String&, int, int) override;
     SpatialLook();
 };
 
@@ -71,9 +73,10 @@ private:
     SpatialLook look;
     juce::Image logo;
     juce::Slider width, depth;
-    juce::TextButton bypass{"Bypass"}, mono{"MONO"}, previous{"<"}, next{">"}, gear;
+    juce::TextButton bypass{"Bypass"}, mono{"Mono"}, previous{"<"}, next{">"}, gear;
     TutorialOverlay tutorial;
     SettingsOverlay settingsPanel;
+    juce::TooltipWindow tips{this, 600}; // une phrase sous chaque réglage, au survol
     int themeIndex = 0, savedWidth = 0;
     juce::ComboBox presets;
     std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> widthLink, depthLink;
@@ -87,6 +90,8 @@ private:
     void timerCallback() override { refresh(); }
     void drawField(juce::Graphics&, bool active);
     void drawMeters(juce::Graphics&);
+    juce::String monoVerdict() const;
+    juce::Colour monoColour() const;
     juce::Path silhouette(const std::array<float, bins>&, float depthAmount, float push) const;
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(SpatialEditor)
 };

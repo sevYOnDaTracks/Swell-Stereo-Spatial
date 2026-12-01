@@ -12,18 +12,18 @@
 //  - sous 120 Hz, le side n'est jamais amplifié (le bas reste au centre) ;
 //  - le niveau perçu reste constant quand on tourne les potards (gain automatique lent).
 /** Points de départ par type de source : largeur et profondeur, en %. */
-struct SpatialPreset { const char* name; float width, depth; };
+struct SpatialPreset { const char* name; float width, depth; }; // name : UTF-8
 inline constexpr std::array<SpatialPreset, 11> spatialPresets{{
     {"Neutre", 100, 0},          // rien ne change
-    {"Vocal Lead", 110, 8},      // devant et au centre, juste un peu d'air
-    {"Vocal Harmony", 165, 35},  // larges, derrière la voix principale
+    {"Voix lead", 110, 8},      // devant et au centre, juste un peu d'air
+    {"Harmonies", 165, 35},  // larges, derrière la voix principale
     {"Ad-libs", 180, 22},        // sur les côtés, pour laisser le centre au lead
-    {"Guitar", 140, 18},
+    {"Guitare", 140, 18},
     {"Piano", 150, 14},
     {"Pad", 190, 55},            // très large, au fond
-    {"Melody Bus", 135, 12},
-    {"Drum Bus", 115, 10},       // un peu d'ouverture, le kick reste au centre
-    {"Bass / 808", 40, 0},       // resserré, sans réflexions
+    {"Bus mélodies", 135, 12},
+    {"Bus batterie", 115, 10},       // un peu d'ouverture, le kick reste au centre
+    {"Basse / 808", 40, 0},       // resserré, sans réflexions
     {"Master", 108, 0},          // retouche légère, compatible mono
 }};
 

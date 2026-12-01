@@ -150,6 +150,22 @@ void settingsCheck(const juce::String& path)
     view->applyTheme(0, false);
     editor->setSize(845, 621); // ne laisse aucune trace dans les réglages de la machine
 }
+
+// Chaque potard, bouton et menu visible explique à quoi il sert, au survol.
+void tooltipsCheck()
+{
+    SpatialProcessor p;
+    std::unique_ptr<juce::AudioProcessorEditor> editor(p.createEditor());
+    int controls = 0;
+    for (auto* child : editor->getChildren())
+    {
+        if (!child->isVisible() || (dynamic_cast<juce::Slider*>(child) == nullptr && dynamic_cast<juce::Button*>(child) == nullptr && dynamic_cast<juce::ComboBox*>(child) == nullptr)) continue;
+        auto* tip = dynamic_cast<juce::SettableTooltipClient*>(child);
+        require(tip != nullptr && tip->getTooltip().trim().isNotEmpty(), ("Reglage sans info-bulle : " + child->getTitle()).toRawUTF8());
+        ++controls;
+    }
+    require(controls >= 6, "Reglages introuvables");
+}
 }
 
 int main(int argc, char** argv)
@@ -187,7 +203,7 @@ int main(int argc, char** argv)
             p.setCurrentProgram(i);
             const auto& preset = spatialPresets[(size_t)i];
             require(p.getCurrentProgram() == i && std::abs(get(p, "width") - preset.width) < .01f && std::abs(get(p, "depth") - preset.depth) < .01f && p.presetUntouched(), "Rappel de preset echoue");
-            require(p.getProgramName(i) == preset.name, "Nom de preset incorrect");
+            require(p.getProgramName(i) == juce::String::fromUTF8(preset.name), "Nom de preset incorrect");
         }
         require(get(p, "mono") > .5f, "Un preset ne doit pas toucher a Mono");
         p.loadPreset(6); set(p, "depth", 30);
@@ -215,8 +231,9 @@ int main(int argc, char** argv)
             }
         tutorialCheck(argc > 2 ? argv[2] : "");
         settingsCheck(argc > 3 ? argv[3] : "");
+        tooltipsCheck();
         if (argc > 1) capture(argv[1]);
-        std::cout << "PASS: verrou de licence, session, presets, visite guidee, reglages, formats de pistes, entree mono et stereo, blocs variables, neutre et bypass exacts, niveaux, correlation et ecran alimentes.\n";
+        std::cout << "PASS: info-bulles, verrou de licence, session, presets, visite guidee, reglages, formats de pistes, entree mono et stereo, blocs variables, neutre et bypass exacts, niveaux, correlation et ecran alimentes.\n";
     }
     catch (const std::exception& e) { std::cerr << "FAIL: " << e.what() << '\n'; return 1; }
     return 0;

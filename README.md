@@ -10,7 +10,7 @@ VST3 et Standalone (Windows, macOS), AU (macOS). Aucune latence.
 - **Profondeur** (0–100 %) recule le son : premières réflexions courtes (11 à 44 ms),
   un peu moins d'aigus, son direct légèrement en retrait. Ce n'est pas une reverb :
   la queue s'éteint en moins de 250 ms.
-- **MONO** écoute la sortie en mono, pour vérifier ce qui reste sur un téléphone.
+- **Mono** écoute la sortie en mono, pour vérifier ce qui reste sur un téléphone.
 - **Bypass** restitue l'entrée à l'identique, avec un fondu de quelques millisecondes.
 - **< Preset >** charge un point de départ (voir plus bas).
 - Double-clic sur un potard : Largeur 100 %, Profondeur 0 %.
@@ -35,15 +35,15 @@ jamais Mono ni Bypass ; une étoile apparaît dès qu'un potard a bougé depuis.
 | Preset | Largeur | Profondeur | Intention |
 | --- | --- | --- | --- |
 | Neutre | 100 % | 0 % | Rien ne change |
-| Vocal Lead | 110 % | 8 % | Devant et au centre, juste un peu d'air |
-| Vocal Harmony | 165 % | 35 % | Larges, derrière la voix principale |
+| Voix lead | 110 % | 8 % | Devant et au centre, juste un peu d'air |
+| Harmonies | 165 % | 35 % | Larges, derrière la voix principale |
 | Ad-libs | 180 % | 22 % | Sur les côtés, le centre reste au lead |
-| Guitar | 140 % | 18 % | Ouverte, légèrement en retrait |
+| Guitare | 140 % | 18 % | Ouverte, légèrement en retrait |
 | Piano | 150 % | 14 % | Large, proche |
 | Pad | 190 % | 55 % | Très large, au fond |
-| Melody Bus | 135 % | 12 % | Mélodies ouvertes autour de la voix |
-| Drum Bus | 115 % | 10 % | Un peu d'ouverture, le kick reste au centre |
-| Bass / 808 | 40 % | 0 % | Resserré, sans réflexions |
+| Bus mélodies | 135 % | 12 % | Mélodies ouvertes autour de la voix |
+| Bus batterie | 115 % | 10 % | Un peu d'ouverture, le kick reste au centre |
+| Basse / 808 | 40 % | 0 % | Resserré, sans réflexions |
 | Master | 108 % | 0 % | Retouche légère |
 
 Le choix du preset est sauvegardé avec la session, et exposé au DAW comme programme.
@@ -64,13 +64,18 @@ Le choix du preset est sauvegardé avec la session, et exposé au DAW comme prog
 ## Écran
 
 Vue de dessus, l'auditeur en bas. L'angle montre où le son se place entre gauche et
-droite ; au-delà de L et de R, le signal est hors phase. La forme rose et les points
-viennent du vrai signal de sortie, le pointillé gris du signal d'entrée. L'arc rose
+droite ; au-delà de Gauche et de Droite (zones « trop large »), le signal est hors phase. La forme colorée et les points
+viennent du vrai signal de sortie, le pointillé gris du signal d'entrée. L'arc coloré
 de l'anneau suit Largeur. L'éloignement de la forme et les fronts derrière elle
 suivent le potard Profondeur : ils illustrent le réglage, ils ne sont pas mesurés.
 
-**Corrélation** est mesurée sur la sortie : +1 mono, 0 très large, négatif = fragile
-en mono. Les niveaux IN / OUT sont des crêtes échantillonnées, pas des true peaks.
+**Le repère mono** lit la corrélation de la sortie et la dit en mots : « Compatible mono »
+(vert, corrélation ≥ 0,25), « Très large : vérifie en mono » (ambre, entre 0 et 0,25),
+« Attention : perte en mono » (rouge, négative). La barre « Mono » en bas montre la même
+mesure : à droite du trait le son tient, à gauche il se perd. Les niveaux Entrée / Sortie
+sont des crêtes échantillonnées, pas des true peaks.
+
+Chaque potard et bouton a une info-bulle qui explique à quoi il sert.
 
 ## Pistes
 

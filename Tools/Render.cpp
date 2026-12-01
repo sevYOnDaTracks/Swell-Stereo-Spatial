@@ -47,7 +47,7 @@ int main(int argc, char** argv)
     else
     {
         int found = -1;
-        for (int i = 0; i < p.getNumPrograms(); ++i) if (p.getProgramName(i).equalsIgnoreCase(argv[3])) found = i;
+        for (int i = 0; i < p.getNumPrograms(); ++i) if (p.getProgramName(i).equalsIgnoreCase(juce::String::fromUTF8(argv[3]))) found = i;
         if (found < 0) { std::cerr << "Preset inconnu : " << argv[3] << '\n'; return 1; }
         p.loadPreset(found); setting = p.getProgramName(found) + " : ";
     }

@@ -8,7 +8,7 @@ constexpr float designW = 1300.f, designH = 955.f;
 const juce::Colour window{0xff1b1c20}, line{0xff2b2c30}, track{0xff34353a}, faceEdge{0xff3b3c42};
 const juce::Colour button{0xff27262b}, buttonEdge{0xff3d3e44}, bar{0xff2a2b30};
 const juce::Colour text{0xfff1f1f3}, soft{0xffc9cad0}, muted{0xffa3a4ab}, dim{0xff7d7e86};
-const juce::Colour ok{0xff57d79e};
+const juce::Colour ok{0xff57d79e}, caution{0xfff4b765}, danger{0xffff6b6b};
 // Couleur d'accent : un choix de l'utilisateur, parmi les teintes de la gamme Swell.
 struct Theme { const char* name; juce::uint32 accent, soft; };
 const Theme themes[]{
@@ -81,6 +81,25 @@ void SpatialLook::positionComboBoxText(juce::ComboBox& box, juce::Label& l)
     l.setBounds(18, 0, box.getWidth() - 62, box.getHeight());
     l.setFont(getComboBoxFont(box));
 }
+namespace {
+juce::AttributedString tipText(const juce::String& s)
+{
+    juce::AttributedString a; a.append(s, font(15), text); a.setWordWrap(juce::AttributedString::byWord); return a;
+}
+}
+juce::Rectangle<int> SpatialLook::getTooltipBounds(const juce::String& s, juce::Point<int> pos, juce::Rectangle<int> parent)
+{
+    juce::TextLayout l; l.createLayout(tipText(s), 280.f);
+    const int w = (int)std::ceil(l.getWidth()) + 24, h = (int)std::ceil(l.getHeight()) + 16;
+    return juce::Rectangle<int>(pos.x - w / 2, pos.y + 20, w, h).constrainedWithin(parent);
+}
+void SpatialLook::drawTooltip(juce::Graphics& g, const juce::String& s, int w, int h)
+{
+    g.fillAll(window);
+    g.setColour(buttonEdge); g.drawRect(0, 0, w, h);
+    juce::TextLayout l; l.createLayout(tipText(s), (float)w - 24);
+    l.draw(g, {12.f, 8.f, (float)w - 24, (float)h - 16});
+}
 void SpatialLook::drawRotarySlider(juce::Graphics& g, int x, int y, int w, int h, float pos, float start, float end, juce::Slider& slider)
 {
     const auto centre = juce::Rectangle<float>((float)x, (float)y, (float)w, (float)h).getCentre();
@@ -138,7 +157,7 @@ struct TutorialStep { const char* title; const char* body; juce::Rectangle<float
 const TutorialStep tutorialSteps[]{
     {"L'\xc3\xa9""cran",
      "Ton son vu de dessus : toi en bas, la gauche et la droite de chaque c\xc3\xb4t\xc3\xa9. "
-     "La forme rose, c'est ce qui sort. Le pointill\xc3\xa9 gris, c'est ce qui entre.",
+     "La forme color\xc3\xa9""e, c'est ce qui sort. Le pointill\xc3\xa9 gris, c'est ce qui entre.",
      {270, 268, 760, 440}, {390, 722, 520, 232}},
     {"Largeur",
      "Tourne pour ouvrir ou resserrer l'image. 100 % ne change rien, 0 % donne du mono. "
@@ -153,8 +172,8 @@ const TutorialStep tutorialSteps[]{
      "Une \xc3\xa9toile appara\xc3\xaet d\xc3\xa8s que tu retouches un potard.",
      {704, 58, 368, 76}, {628, 156, 520, 232}},
     {"Le garde-fou mono",
-     "CORR mesure la phase. Tant que le point rose reste \xc3\xa0 droite du trait, ton son tient "
-     "sur un t\xc3\xa9l\xc3\xa9phone ou en club. Le bouton MONO te le fait entendre.",
+     "Tant que c'est \xc3\xa9""crit \xc2\xab Compatible mono \xc2\xbb et que le point reste \xc3\xa0 droite, ton son tient "
+     "sur un t\xc3\xa9l\xc3\xa9phone ou en club. Le bouton Mono te le fait entendre.",
      {56, 730, 1188, 172}, {390, 510, 520, 232}},
 };
 constexpr int tutorialCount = (int)std::size(tutorialSteps);
@@ -224,10 +243,13 @@ SettingsOverlay::SettingsOverlay()
     for (size_t i = 0; i < sizes.size(); ++i)
     {
         sizes[i].setButtonText(windowNames[i]);
+        sizes[i].setTooltip(utf8("Taille de la fen\xc3\xaatre : ") + juce::String(windowWidths[i]) + " pixels de large.");
         sizes[i].onClick = [this, i] { if (onSize) onSize(windowWidths[i]); };
         addAndMakeVisible(sizes[i]);
     }
     close.setName("Primary");
+    tour.setTooltip(utf8("Relance les cinq \xc3\xa9tapes de pr\xc3\xa9sentation."));
+    close.setTooltip(utf8("Revenir au plugin."));
     tour.onClick = [this] { if (onTutorial) onTutorial(); };
     close.onClick = [this] { if (onClose) onClose(); };
     addAndMakeVisible(tour); addAndMakeVisible(close);
@@ -263,12 +285,12 @@ void SettingsOverlay::paint(juce::Graphics& g)
     g.setColour(buttonEdge); g.drawRoundedRectangle(settingsCard, 16, 2);
     const float x = settingsCard.getX() + 30, w = settingsCard.getWidth() - 60, top = settingsCard.getY();
     const auto left = juce::Justification::centredLeft;
-    auto heading = [&](const juce::String& s, float y) { label(g, s, {x, top + y, w, 22}, font(15, true, .12f), dim, left); };
+    auto heading = [&](const juce::String& s, float y) { label(g, s, {x, top + y, w, 22}, font(17, true), muted, left); };
     auto line = [&](const juce::String& s, float y, juce::Colour c = soft) { label(g, s, {x, top + y, w, 26}, font(18.5f), c, left); };
 
     label(g, utf8("R\xc3\xa9glages"), {x, top + 22, w, 36}, font(27, true), text, left);
 
-    heading("COULEUR", 76);
+    heading("Couleur", 76);
     for (int i = 0; i < themeCount; ++i)
     {
         const auto r = swatch(i);
@@ -277,13 +299,13 @@ void SettingsOverlay::paint(juce::Graphics& g)
     }
     label(g, themes[theme].name, {swatch(themeCount).getX() + 6, swatch(0).getY(), 200, 44}, font(18.5f), soft, left);
 
-    heading(utf8("TAILLE DE LA FEN\xc3\x8aTRE"), 184);
+    heading(utf8("Taille de la fen\xc3\xaatre"), 184);
     line(utf8("Tu peux aussi tirer le coin de la fen\xc3\xaatre : la taille est m\xc3\xa9moris\xc3\xa9""e."), 266, muted);
 
-    heading("VERSION", 318);
+    heading("Version", 318);
     line(version, 342);
 
-    heading("LICENCE", 394);
+    heading("Licence", 394);
     line(utf8("Activ\xc3\xa9""e par cl\xc3\xa9 de licence Swell (achat ou pass)."), 418);
     line(utf8("Ta cl\xc3\xa9 et tes ordinateurs : ton espace sur swell-audio.fr"), 444, muted);
 }
@@ -336,11 +358,17 @@ SpatialEditor::SpatialEditor(SpatialProcessor& p) : AudioProcessorEditor(p), pro
     widthLink = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(proc.state, "width", width);
     depthLink = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(proc.state, "depth", depth);
     width.setDoubleClickReturnValue(true, 100); depth.setDoubleClickReturnValue(true, 0);
+    width.setTooltip(utf8("Ouvre ou resserre l'image st\xc3\xa9r\xc3\xa9o. 100 % ne change rien, 0 % donne du mono. Les basses restent au centre. Double-clic : 100 %."));
+    depth.setTooltip(utf8("Recule le son dans le mix, comme s'il s'\xc3\xa9loignait. Ce n'est pas une reverb : rien ne tra\xc3\xaene. Double-clic : 0 %."));
     bypass.setName("Bypass"); mono.setName("Mono");
     for (auto* b : {&bypass, &mono}) { b->setClickingTogglesState(true); addAndMakeVisible(*b); }
     bypassLink = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment>(proc.state, "bypass", bypass);
+    mono.setTooltip(utf8("\xc3\x89""coute ta sortie en mono, comme sur un t\xc3\xa9l\xc3\xa9phone. Ne sert qu'\xc3\xa0 v\xc3\xa9rifier : pense \xc3\xa0 l'\xc3\xa9teindre."));
+    bypass.setTooltip(utf8("Coupe l'effet pour comparer avec le son d'origine, au m\xc3\xaame volume."));
     monoLink = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment>(proc.state, "mono", mono);
-    for (size_t i = 0; i < spatialPresets.size(); ++i) presets.addItem(spatialPresets[i].name, (int)i + 1);
+    for (size_t i = 0; i < spatialPresets.size(); ++i) presets.addItem(utf8(spatialPresets[i].name), (int)i + 1);
+    presets.setTooltip(utf8("Un point de d\xc3\xa9part selon ta source (voix, guitare, pad...). Une \xc3\xa9toile appara\xc3\xaet si tu retouches un potard."));
+    previous.setTooltip(utf8("Preset pr\xc3\xa9""c\xc3\xa9""dent")); next.setTooltip("Preset suivant");
     presets.setTitle("Preset");
     presets.onChange = [this] { if (presets.getSelectedId() > 0) proc.loadPreset(presets.getSelectedId() - 1); };
     const int count = (int)spatialPresets.size();
@@ -349,6 +377,7 @@ SpatialEditor::SpatialEditor(SpatialProcessor& p) : AudioProcessorEditor(p), pro
     previous.setTitle("Preset precedent"); next.setTitle("Preset suivant");
     for (auto* c : std::initializer_list<juce::Component*>{&presets, &previous, &next}) addAndMakeVisible(*c);
     gear.setName("Settings"); gear.setTitle("Reglages");
+    gear.setTooltip(utf8("R\xc3\xa9glages : couleur, taille de la fen\xc3\xaatre, licence, visite guid\xc3\xa9""e."));
     gear.onClick = [this] { showSettings(true); };
     addAndMakeVisible(gear);
     addChildComponent(settingsPanel);
@@ -458,7 +487,7 @@ void SpatialEditor::refresh()
     outLevel = std::max(proc.outputPeak.exchange(0), outLevel * .88f);
     shownCorrelation += (proc.correlation.load() - shownCorrelation) * .3f;
     // Le menu affiche le preset chargé ; une étoile dès qu'un potard a bougé depuis.
-    const juce::String name = juce::String(spatialPresets[(size_t)proc.currentPreset.load()].name) + (proc.presetUntouched() ? "" : " *");
+    const juce::String name = utf8(spatialPresets[(size_t)proc.currentPreset.load()].name) + (proc.presetUntouched() ? "" : " *");
     if (presets.getText() != name) presets.setText(name, juce::dontSendNotification);
     repaint();
 }
@@ -542,7 +571,7 @@ void SpatialEditor::drawField(juce::Graphics& g, bool active)
         }
     }
 
-    // anneau : la piste grise du Lead ; en rose, l'ouverture donnée par LARGEUR
+    // anneau : la piste grise du Lead ; en couleur, l'ouverture donnée par Largeur
     const float open = shownWidth * 45.f; // 100 % = L et R, 200 % = hors phase
     g.setColour(track); g.strokePath(ring(-90, 90, ringRadius), rounded(12));
     if (open > .5f) { g.setColour(active ? accent : juce::Colour(0xff77787f)); g.strokePath(ring(-open, open, ringRadius), rounded(12)); }
@@ -553,13 +582,27 @@ void SpatialEditor::drawField(juce::Graphics& g, bool active)
 
     // repères
     auto mark = [&g](const juce::String& s, juce::Point<float> at, juce::Font f, juce::Colour c) { label(g, s, juce::Rectangle<float>(120, 30).withCentre(at), f, c); };
-    mark("C", polar(0, ringRadius + 32), font(20, true), soft);
-    mark("L", polar(-45, ringRadius + 34), font(20, true), soft);
-    mark("R", polar(45, ringRadius + 34), font(20, true), soft);
-    mark("hors phase", {originX - ringRadius * .7f, originY - 18}, font(15), dim);
-    mark("hors phase", {originX + ringRadius * .7f, originY - 18}, font(15), dim);
+    mark("Centre", polar(0, ringRadius + 32), font(19, true), soft);
+    mark("Gauche", polar(-45, ringRadius + 40), font(19, true), soft);
+    mark("Droite", polar(45, ringRadius + 40), font(19, true), soft);
+    mark("trop large", {originX - ringRadius * .7f, originY - 18}, font(15), dim);
+    mark("trop large", {originX + ringRadius * .7f, originY - 18}, font(15), dim);
     label(g, "loin", {originX + 10, originY - fieldRadius + 4, 80, 24}, font(15), dim, juce::Justification::centredLeft);
     label(g, "proche", {originX + 26, originY + 4, 80, 24}, font(15), dim, juce::Justification::centredLeft);
+}
+
+// Ce que la corrélation de sortie veut dire pour l'oreille, en mots simples.
+juce::String SpatialEditor::monoVerdict() const
+{
+    if (outLevel <= .003f) return utf8("En attente de son");
+    if (shownCorrelation < 0) return utf8("Attention : perte en mono");
+    if (shownCorrelation < .25f) return utf8("Tr\xc3\xa8s large : v\xc3\xa9rifie en mono");
+    return utf8("Compatible mono");
+}
+juce::Colour SpatialEditor::monoColour() const
+{
+    if (outLevel <= .003f) return dim;
+    return shownCorrelation < 0 ? danger : shownCorrelation < .25f ? caution : ok;
 }
 
 void SpatialEditor::drawMeters(juce::Graphics& g)
@@ -570,13 +613,16 @@ void SpatialEditor::drawMeters(juce::Graphics& g)
         g.setColour(bar); g.fillRoundedRectangle(x, y, w, 14, 7);
         if (amount > .01f) { g.setColour(colour); g.fillRoundedRectangle(x, y, std::max(14.f, w * amount), 14, 7); }
     };
-    label(g, "IN", {77, y - 6, 70, 26}, font(18), soft, juce::Justification::centredLeft);
+    label(g, utf8("Entr\xc3\xa9""e"), {77, y - 6, 80, 26}, font(18), soft, juce::Justification::centredLeft);
     level(157, 267, meterPosition(inLevel), juce::Colour(0xffb7b7c1));
-    label(g, "CORR", {478, y - 6, 80, 26}, font(18), soft, juce::Justification::centredLeft);
+    // repère mono : à droite le son tient en mono, à gauche il s'y perd
+    label(g, "Mono", {478, y - 6, 80, 26}, font(18), soft, juce::Justification::centredLeft);
     g.setColour(bar); g.fillRoundedRectangle(560, y, 265, 14, 7);
     g.setColour(juce::Colour(0xff45464c)); g.fillRect(692.f, y - 5, 2.f, 24.f);
-    g.setColour(accent); g.fillEllipse(560 + 265 * (shownCorrelation + 1) * .5f - 8, y - 1, 16, 16);
-    label(g, "OUT", {880, y - 6, 70, 26}, font(18), soft, juce::Justification::centredLeft);
+    g.setColour(monoColour()); g.fillEllipse(560 + 265 * (shownCorrelation + 1) * .5f - 8, y - 1, 16, 16);
+    label(g, "perte", {560, y + 18, 120, 20}, font(14), dim, juce::Justification::centredLeft);
+    label(g, "tient", {705, y + 18, 120, 20}, font(14), dim, juce::Justification::centredRight);
+    label(g, "Sortie", {880, y - 6, 80, 26}, font(18), soft, juce::Justification::centredLeft);
     level(960, 267, meterPosition(outLevel), juce::Colour(0xffeeeef0));
 }
 
@@ -593,30 +639,23 @@ void SpatialEditor::paint(juce::Graphics& g)
     label(g, "swell", {147, 42, 160, 56}, font(46, true), text, left);
     label(g, "AUDIO", {148, 101, 160, 24}, font(16, false, .32f), soft, left);
     g.setColour(line); g.fillRect(306.f, 57.f, 2.f, 74.f);
-    label(g, "SPATIAL", {338, 58, 500, 64}, font(48, true, .24f), text, left);
+    label(g, "Spatial", {338, 58, 500, 64}, font(48, true), text, left);
     g.setColour(line); g.fillRect(0.f, 176.f, designW, 2.f);
 
     label(g, utf8("Ta st\xc3\xa9r\xc3\xa9o \xc3\xa0 la bonne taille. Le centre intact."), {0, 193, designW, 30}, font(21, false, .02f), muted);
-    label(g, "LARGEUR", {0, 342, 250, 32}, font(23, true, .04f), text);
+    label(g, "Largeur", {0, 342, 250, 32}, font(24, true), text);
     label(g, "Ouvre l'image", {0, 626, 250, 30}, font(19, false, .02f), muted);
-    label(g, "PROFONDEUR", {1050, 342, 250, 32}, font(23, true, .04f), text);
+    label(g, "Profondeur", {1050, 342, 250, 32}, font(24, true), text);
     label(g, "Recule le son", {1050, 626, 250, 30}, font(19, false, .02f), muted);
 
     drawField(g, active);
 
     // sous l'écran : le bas protégé, et la phase mesurée sur la sortie
     g.setColour(ok); g.fillEllipse(77, 754, 15, 15);
-    label(g, utf8("bas centr\xc3\xa9 sous 120 Hz"), {103, 748, 300, 28}, font(18), soft, left);
-    juce::String phase = utf8("Corr\xc3\xa9lation : \xe2\x80\x94");
-    if (outLevel > .003f)
-    {
-        const bool fragile = shownCorrelation < 0;
-        phase = utf8("Corr\xc3\xa9lation : ") + (fragile ? utf8("\xe2\x88\x92") : juce::String("+")) + juce::String(std::abs(shownCorrelation), 2)
-              + utf8("  \xc2\xb7  ") + (fragile ? "fragile en mono" : "compatible mono");
-    }
-    label(g, phase, {300, 747, 700, 30}, font(21, false, .02f), accent);
+    label(g, utf8("Basses gard\xc3\xa9""es au centre"), {103, 748, 300, 28}, font(18), soft, left);
+    label(g, monoVerdict(), {300, 747, 700, 30}, font(21, true), monoColour());
 
     g.setColour(line); g.fillRect(0.f, 832.f, designW, 2.f);
     drawMeters(g);
-    label(g, "v" JucePlugin_VersionString " / by @sevyondatracks", {868, 920, 400, 24}, font(17, false, .02f), dim, juce::Justification::centredRight);
+    label(g, utf8("v" JucePlugin_VersionString " \xc2\xb7 par @sevyondatracks"), {868, 920, 400, 24}, font(17, false, .02f), dim, juce::Justification::centredRight);
 }
