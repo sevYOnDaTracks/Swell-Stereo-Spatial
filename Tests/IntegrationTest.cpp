@@ -130,12 +130,14 @@ void settingsCheck(const juce::String& path)
     auto* view = dynamic_cast<SpatialEditor*>(editor.get());
     require(view != nullptr, "Editeur introuvable");
     view->showTutorial(false);
-    for (int w : {650, 1040, 1300})
+    // zoom 75 / 100 / 125 % : toujours 16:9, sans mémoriser (le test ne touche pas aux réglages de la machine)
+    for (int z : {75, 100, 125})
     {
-        editor->setSize(w, juce::roundToInt(w * 955.f / 1300.f));
-        require(editor->getWidth() == w && std::abs(editor->getHeight() * 1300.f / 955.f - (float)w) < 2.f, "La fenetre perd ses proportions");
+        view->applyZoom(z, false);
+        const int w = swellui::sizeForZoom(z).getWidth();
+        require(editor->getWidth() == w && std::abs(editor->getHeight() * 1040.f / 585.f - (float)w) < 2.f, "La fenetre perd ses proportions");
     }
-    editor->setSize(845, 621);
+    view->applyZoom(100, false);
     view->applyTheme(1, false);
     view->showSettings(true);
     if (path.isNotEmpty())
@@ -147,8 +149,7 @@ void settingsCheck(const juce::String& path)
         require(stream.openedOk() && juce::PNGImageFormat().writeImageToStream(image, stream), "Capture impossible");
     }
     view->showSettings(false);
-    view->applyTheme(0, false);
-    editor->setSize(845, 621); // ne laisse aucune trace dans les réglages de la machine
+    view->applyTheme(5, false); // cyan, la couleur par défaut
 }
 
 // Chaque potard, bouton et menu visible explique à quoi il sert, au survol.

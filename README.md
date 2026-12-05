@@ -20,11 +20,15 @@ VST3 et Standalone (Windows, macOS), AU (macOS). Aucune latence.
 - **Visite guidée** : à la première ouverture sur une machine, cinq étapes présentent
   l'écran, les deux potards, les presets et le garde-fou mono. « Passer » la ferme ;
   elle ne revient plus toute seule.
-- **Réglages** (bouton aux trois curseurs, dans l'en-tête) : couleur d'accent
-  (Rose, Lavande, Ambre, Menthe, Bleu), taille de la fenêtre, version, licence, et
+- **Interface** « navy » commune à la gamme Swell (repère 16:9 de 1040 × 585,
+  `Source/SwellNavyUi.h`) : le champ stéréo occupe le haut ; en bas, le grand potard
+  Largeur, Profondeur (valeur au survol), l'écoute Mono, le garde-fou mono, les niveaux
+  et le bouton marche (allumé = l'effet travaille, éteint = Bypass).
+- **Réglages** (roue crantée, dans l'en-tête) : couleur d'accent (Cyan par défaut,
+  Rose, Lavande, Ambre, Menthe, Bleu), taille de l'interface, version, licence, et
   « Revoir la visite ».
-- **Taille** : la fenêtre se redimensionne par le coin en gardant ses proportions,
-  de 650 à 1560 px de large ; toute l'interface suit. La taille et la couleur sont
+- **Taille** : 75, 100 ou 125 % (bouton à quatre coins dans l'en-tête, ou Réglages) ;
+  un niveau trop grand pour l'écran est grisé. La taille et la couleur sont
   mémorisées par machine, pas par session.
 
 ## Presets
@@ -116,6 +120,6 @@ affiche le niveau, la somme mono, la corrélation et la crête avant/après :
 Ou avec des valeurs : `SpatialRender entree.wav sortie.wav 180 40` (largeur, profondeur).
 Élargir fait monter les crêtes même à niveau constant : garder un peu de marge.
 
-![Swell Spatial](docs/swell-spatial-windows.png)
+![Swell Spatial](docs/swell-spatial-navy.png)
 
 `maquette/index.html` est la maquette d'interface d'origine (signal simulé).
