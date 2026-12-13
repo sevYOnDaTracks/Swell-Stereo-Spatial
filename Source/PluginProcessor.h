@@ -2,6 +2,28 @@
 #include <juce_audio_utils/juce_audio_utils.h>
 #include "SpatialDSP.h"
 #include "Licence/SwellLicence.h"
+#include "SwellLang.h"
+
+/** Nom affiché d'un preset, dans la langue choisie (le preset est enregistré par son numéro). */
+inline juce::String spatialPresetName(int index)
+{
+    static constexpr std::array<std::array<const char*, 3>, 11> names{{
+        {"Neutral", "Neutre", "Neutro"},
+        {"Lead vocal", "Voix lead", "Voz principal"},
+        {"Harmonies", "Harmonies", "Armonías"},
+        {"Ad-libs", "Ad-libs", "Ad-libs"},
+        {"Guitar", "Guitare", "Guitarra"},
+        {"Piano", "Piano", "Piano"},
+        {"Pad", "Pad", "Pad"},
+        {"Melody bus", "Bus mélodies", "Bus de melodías"},
+        {"Drum bus", "Bus batterie", "Bus de batería"},
+        {"Bass / 808", "Basse / 808", "Bajo / 808"},
+        {"Master", "Master", "Master"},
+    }};
+    static_assert(names.size() == spatialPresets.size());
+    const auto& n = names[(size_t)juce::jlimit(0, (int)names.size() - 1, index)];
+    return swell::tr(n[0], n[1], n[2]);
+}
 
 /** Un point du champ stéréo : la même paire d'échantillons avant et après traitement. */
 struct ScopeFrame { float inL = 0, inR = 0, outL = 0, outR = 0; };
@@ -30,7 +52,7 @@ public:
     int getNumPrograms() override { return (int)spatialPresets.size(); }
     int getCurrentProgram() override { return currentPreset.load(); }
     void setCurrentProgram(int index) override { loadPreset(index); }
-    const juce::String getProgramName(int index) override { return juce::String::fromUTF8(spatialPresets[(size_t)juce::jlimit(0, (int)spatialPresets.size() - 1, index)].name); }
+    const juce::String getProgramName(int index) override { return spatialPresetName(index); }
     void changeProgramName(int, const juce::String&) override {}
     void getStateInformation(juce::MemoryBlock&) override;
     void setStateInformation(const void*, int) override;

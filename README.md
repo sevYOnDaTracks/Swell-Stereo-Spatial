@@ -1,4 +1,4 @@
-# Swell Spatial — 0.2.0
+# Swell Spatial — 0.3.0
 
 Redimensionne l'image stéréo : deux potards, et un écran qui montre ce que le signal devient.
 VST3 et Standalone (Windows, macOS), AU (macOS). Aucune latence.
