@@ -25,13 +25,12 @@ jobs:
           cd build/SwellSpatial_artefacts/Release
           ditto -c -k --keepParent VST3 ../../../package/Swell-Spatial-macOS-VST3.zip
           ditto -c -k --keepParent AU ../../../package/Swell-Spatial-macOS-AU.zip
-          ditto -c -k --keepParent Standalone ../../../package/Swell-Spatial-macOS-Standalone.zip
       - name: Package Windows binaries
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Path package -Force
-          Compress-Archive -Path 'build/SwellSpatial_artefacts/Release/VST3/*.vst3', 'build/SwellSpatial_artefacts/Release/Standalone/*.exe' -DestinationPath 'package/Swell-Spatial-Windows.zip'
+          Compress-Archive -Path 'build/SwellSpatial_artefacts/Release/VST3/*.vst3' -DestinationPath 'package/Swell-Spatial-Windows.zip'
       - uses: actions/upload-artifact@v4
         with:
           name: Swell-Spatial-${{ runner.os }}
