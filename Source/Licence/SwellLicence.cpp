@@ -82,6 +82,13 @@ juce::String Licence::normaliseKey (const juce::String& raw)
     return "SWELL-" + chars.substring (0, 5) + "-" + chars.substring (5, 10) + "-" + chars.substring (10, 15) + "-" + chars.substring (15);
 }
 
+juce::String Licence::keyFromDesktopApp()
+{
+    const auto f = licenceFile().getSiblingFile (juce::String (licence_config::product) + ".key");
+    if (! f.existsAsFile() || f.getSize() > 4096) return {};
+    return normaliseKey (f.loadFileAsString().trim());
+}
+
 bool Licence::verify (const juce::String& file, const juce::String& product, const juce::String& machine, Info& out)
 {
     const auto trimmed = file.trim();
@@ -267,6 +274,7 @@ void Licence::activate (const juce::String& rawKey, std::function<void (bool, ju
 
 void Licence::deactivate()
 {
+    autoActivationTried.store (true); // désactivé à la main : pas de réactivation automatique dans cette session
     const auto key = info().key;
     forget();
     if (key.isEmpty()) return;
@@ -343,6 +351,21 @@ LicencePanel::LicencePanel (Style s) : style (s)
     }
     setVisible (! licence->isUnlocked());
     if (licence->isTrialExpired()) keyField.setText (licence->info().key, false);
+    // Clé déposée par l'app Swell Audio : activation automatique, sans clic, une seule fois.
+    // En cas d'échec, l'écran normal reste affiché avec la clé déjà saisie et le message d'erreur.
+    if (! licence->isUnlocked())
+    {
+        const auto appKey = Licence::keyFromDesktopApp();
+        if (appKey.isNotEmpty())
+        {
+            keyField.setText (appKey, false);
+            if (licence->claimAutoActivation())
+            {
+                juce::Component::SafePointer<LicencePanel> safe (this);
+                juce::MessageManager::callAsync ([safe] { if (safe != nullptr && ! safe->licence->isUnlocked()) safe->submit(); });
+            }
+        }
+    }
     startTimer (30000);
 }
 
