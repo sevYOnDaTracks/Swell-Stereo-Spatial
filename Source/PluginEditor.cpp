@@ -5,7 +5,7 @@
 namespace {
 using namespace swellui;
 // Couleur d'accent : cyan par défaut (toute la gamme), ou une autre teinte Swell au choix.
-struct Theme { const char* name; juce::uint32 accent, soft; };
+struct Theme { const char* name; juce::uint32 accent, soft; }; // name : clé interne, voir themeName()
 const Theme themes[]{
     {"Rose", 0xfffe4e8e, 0xfff4b3cb},
     {"Lavande", 0xffa9b4ff, 0xffd9deff},
@@ -15,6 +15,16 @@ const Theme themes[]{
     {"Cyan", 0xff2ad4c8, 0xffa8efe9},
 };
 constexpr int themeCount = (int)std::size(themes), defaultTheme = 5;
+juce::String themeName(int i)
+{
+    static const std::array<const char*, 3> names[]{
+        {"Pink", "Rose", "Rosa"}, {"Lavender", "Lavande", "Lavanda"}, {"Amber", "Ambre", "Ámbar"},
+        {"Mint", "Menthe", "Menta"}, {"Blue", "Bleu", "Azul"}, {"Cyan", "Cyan", "Cian"},
+    };
+    static_assert(std::size(names) == std::size(themes));
+    const auto& n = names[juce::jlimit(0, themeCount - 1, i)];
+    return swell::tr(n[0], n[1], n[2]);
+}
 juce::Colour accent{themes[defaultTheme].accent}, accentSoft{themes[defaultTheme].soft};
 // La zone principale ; le champ stéréo vu de dessus : l'auditeur en (originX, originY), le centre vers le haut.
 const juce::Rectangle<float> frame{30, 73, 979, 280};
@@ -51,27 +61,49 @@ juce::PropertiesFile::Options settingsLocation()
 
 // ───── Visite guidée ─────
 namespace {
-struct TutorialStep { const char* title; const char* body; juce::Rectangle<float> focus, card; };
+using Words = std::array<const char*, 3>; // anglais, français, espagnol
+juce::String say(const Words& w) { return swell::tr(w[0], w[1], w[2]); }
+struct TutorialStep { Words title, body; juce::Rectangle<float> focus, card; };
 const TutorialStep tutorialSteps[]{
-    {"L'\xc3\xa9""cran",
-     "Ton son vu de dessus : toi en bas, la gauche et la droite de chaque c\xc3\xb4t\xc3\xa9. "
-     "La forme color\xc3\xa9""e, c'est ce qui sort. Le pointill\xc3\xa9 gris, c'est ce qui entre.",
+    {{"The display", "L'écran", "La pantalla"},
+     {"Your sound seen from above: you at the bottom, left and right on each side. "
+      "The coloured shape is what comes out. The grey dotted line is what goes in.",
+      "Ton son vu de dessus : toi en bas, la gauche et la droite de chaque côté. "
+      "La forme colorée, c'est ce qui sort. Le pointillé gris, c'est ce qui entre.",
+      "Tu sonido visto desde arriba: tú abajo, izquierda y derecha a cada lado. "
+      "La forma de color es lo que sale. La línea gris punteada, lo que entra."},
      {30, 66, 979, 320}, {320, 396, 400, 172}},
-    {"Largeur",
-     "Tourne pour ouvrir ou resserrer l'image. 100 % ne change rien, 0 % donne du mono. "
-     "Le grave reste toujours au centre. Double-clic pour revenir \xc3\xa0 100 %.",
+    {{"Width", "Largeur", "Anchura"},
+     {"Turn to widen or narrow the image. 100 % changes nothing, 0 % is mono. "
+      "The low end always stays centred. Double-click to return to 100 %.",
+      "Tourne pour ouvrir ou resserrer l'image. 100 % ne change rien, 0 % donne du mono. "
+      "Le grave reste toujours au centre. Double-clic pour revenir à 100 %.",
+      "Gira para abrir o cerrar la imagen. 100 % no cambia nada, 0 % da mono. "
+      "Los graves siempre quedan en el centro. Doble clic para volver al 100 %."},
      {167, 392, 160, 172}, {360, 196, 400, 172}},
-    {"Profondeur",
-     "Recule le son derri\xc3\xa8re le mix, comme s'il s'\xc3\xa9loignait dans la pi\xc3\xa8""ce. "
-     "Ce n'est pas une reverb : rien ne tra\xc3\xaene.",
+    {{"Depth", "Profondeur", "Profundidad"},
+     {"Pushes the sound behind the mix, as if it moved away across the room. "
+      "It's not a reverb: nothing lingers.",
+      "Recule le son derrière le mix, comme s'il s'éloignait dans la pièce. "
+      "Ce n'est pas une reverb : rien ne traîne.",
+      "Aleja el sonido detrás de la mezcla, como si se alejara en la sala. "
+      "No es una reverb: nada se arrastra."},
      {397, 420, 100, 114}, {520, 196, 400, 172}},
-    {"Presets",
-     "Pas envie de chercher ? Choisis ta source (voix, guitare, pad...) et pars de l\xc3\xa0. "
-     "Une \xc3\xa9toile appara\xc3\xaet d\xc3\xa8s que tu retouches un potard.",
+    {{"Presets", "Presets", "Presets"},
+     {"Don't feel like searching? Pick your source (vocal, guitar, pad...) and start from there. "
+      "A star appears as soon as you touch a knob.",
+      "Pas envie de chercher ? Choisis ta source (voix, guitare, pad...) et pars de là. "
+      "Une étoile apparaît dès que tu retouches un potard.",
+      "¿Sin ganas de buscar? Elige tu fuente (voz, guitarra, pad...) y parte de ahí. "
+      "Aparece una estrella en cuanto tocas un control."},
      {370, 4, 300, 40}, {320, 64, 400, 172}},
-    {"Le garde-fou mono",
-     "Tant que c'est \xc3\xa9""crit \xc2\xab Compatible mono \xc2\xbb et que le point reste \xc3\xa0 droite, ton son tient "
-     "sur un t\xc3\xa9l\xc3\xa9phone ou en club. Le bouton Mono te le fait entendre.",
+    {{"The mono safety net", "Le garde-fou mono", "La red de seguridad mono"},
+     {"As long as it reads “Mono compatible” and the dot stays on the right, your sound holds up "
+      "on a phone or in a club. The Mono button lets you hear it.",
+      "Tant que c'est écrit « Compatible mono » et que le point reste à droite, ton son tient "
+      "sur un téléphone ou en club. Le bouton Mono te le fait entendre.",
+      "Mientras ponga «Compatible mono» y el punto quede a la derecha, tu sonido aguanta "
+      "en un móvil o en un club. El botón Mono te lo deja oír."},
      {545, 430, 250, 106}, {320, 200, 400, 172}},
 };
 constexpr int tutorialCount = (int)std::size(tutorialSteps);
@@ -84,14 +116,14 @@ TutorialOverlay::TutorialOverlay()
     next.onClick = [this] { if (step + 1 < tutorialCount) showStep(step + 1); else if (onFinished) onFinished(); };
     addAndMakeVisible(skip); addAndMakeVisible(next);
     setInterceptsMouseClicks(true, true); // la visite bloque les réglages derrière elle
-    setTitle("Visite guidee");
+    setTitle(swell::tr("Guided tour", "Visite guidée", "Visita guiada"));
 }
 void TutorialOverlay::start() { showStep(0); }
 void TutorialOverlay::showStep(int index)
 {
     step = juce::jlimit(0, tutorialCount - 1, index);
     const bool last = step == tutorialCount - 1;
-    next.setButtonText(last ? "C'est parti" : "Suivant");
+    next.setButtonText(last ? swell::tr("Let's go", "C'est parti", "¡Vamos!") : swell::tr("Next", "Suivant", "Siguiente"));
     skip.setVisible(!last);
     resized();
     repaint();
@@ -117,9 +149,9 @@ void TutorialOverlay::paint(juce::Graphics& g)
     g.setColour(accent.withAlpha(.55f)); g.drawRoundedRectangle(current.card, 10, 1);
     const auto inner = current.card.reduced(18, 14);
     text1(g, juce::String(step + 1) + " / " + juce::String(tutorialCount), inner.withHeight(16), labelFont(11.5f), accent, juce::Justification::centredLeft);
-    text1(g, utf8(current.title), inner.withTrimmedTop(18).withHeight(24), font(17, true), text, juce::Justification::centredLeft);
+    text1(g, say(current.title), inner.withTrimmedTop(18).withHeight(24), font(17, true), text, juce::Justification::centredLeft);
     juce::AttributedString body;
-    body.append(utf8(current.body), font(13.5f), text.withAlpha(.85f));
+    body.append(say(current.body), font(13.5f), text.withAlpha(.85f));
     body.setLineSpacing(2.5f);
     body.draw(g, inner.withTrimmedTop(48).withTrimmedBottom(40));
 }
@@ -135,17 +167,17 @@ SettingsOverlay::SettingsOverlay()
     for (size_t i = 0; i < sizes.size(); ++i)
     {
         sizes[i].setButtonText(juce::String(sizeLevels[i]) + " %");
-        sizes[i].setTooltip(utf8("Taille de l'interface : ") + juce::String(sizeLevels[i]) + " %.");
+        sizes[i].setTooltip(swell::tr("Interface size: ", "Taille de l'interface : ", "Tamaño de la interfaz: ") + juce::String(sizeLevels[i]) + " %.");
         sizes[i].onClick = [this, i] { if (onSize) onSize(sizeLevels[i]); };
         addAndMakeVisible(sizes[i]);
     }
     close.setName("Primary");
-    tour.setTooltip(utf8("Relance les cinq \xc3\xa9tapes de pr\xc3\xa9sentation."));
-    close.setTooltip(utf8("Revenir au plugin."));
+    tour.setTooltip(swell::tr("Replays the five intro steps.", "Relance les cinq étapes de présentation.", "Repite los cinco pasos de presentación."));
+    close.setTooltip(swell::tr("Back to the plugin.", "Revenir au plugin.", "Volver al plugin."));
     tour.onClick = [this] { if (onTutorial) onTutorial(); };
     close.onClick = [this] { if (onClose) onClose(); };
     addAndMakeVisible(tour); addAndMakeVisible(close);
-    setTitle("Reglages");
+    setTitle(swell::tr("Settings", "Réglages", "Ajustes"));
 }
 void SettingsOverlay::update(int themeIndex, int zoomPercent, const juce::String& versionLine)
 {
@@ -176,25 +208,25 @@ void SettingsOverlay::paint(juce::Graphics& g)
     auto heading = [&](const juce::String& s, float y) { text1(g, s, {x, top + y, w, 16}, labelFont(11.5f), textDim, left); };
     auto line = [&](const juce::String& s, float y, juce::Colour c = text) { text1(g, s, {x, top + y, w, 20}, font(13.5f), c, left); };
 
-    text1(g, utf8("R\xc3\xa9glages"), {x, top + 18, w, 26}, font(20), text, left);
+    text1(g, swell::tr("Settings", "Réglages", "Ajustes"), {x, top + 18, w, 26}, font(20), text, left);
 
-    heading("COULEUR", 62);
+    heading(swell::tr("COLOUR", "COULEUR", "COLOR"), 62);
     for (int i = 0; i < themeCount; ++i)
     {
         const auto r = swatch(i);
         g.setColour(juce::Colour(themes[i].accent)); g.fillEllipse(r.reduced(5));
         if (i == theme) { g.setColour(text); g.drawEllipse(r, 1.8f); }
     }
-    text1(g, themes[theme].name, {swatch(themeCount).getX() + 4, swatch(0).getY(), 140, 32}, font(13.5f), textDim, left);
+    text1(g, themeName(theme), {swatch(themeCount).getX() + 4, swatch(0).getY(), 140, 32}, font(13.5f), textDim, left);
 
-    heading(utf8("TAILLE DE L\xe2\x80\x99INTERFACE"), 144);
+    heading(swell::tr("INTERFACE SIZE", "TAILLE DE L’INTERFACE", "TAMAÑO DE LA INTERFAZ"), 144);
 
-    heading("VERSION", 222);
+    heading(swell::tr("VERSION", "VERSION", "VERSIÓN"), 222);
     line(version, 242);
 
-    heading("LICENCE", 282);
-    line(utf8("Activ\xc3\xa9""e par cl\xc3\xa9 de licence Swell (achat ou pass)."), 302);
-    line(utf8("Ta cl\xc3\xa9 et tes ordinateurs : ton espace sur swell-audio.fr"), 324, textDim);
+    heading(swell::tr("LICENCE", "LICENCE", "LICENCIA"), 282);
+    line(swell::tr("Activated with a Swell licence key (purchase or pass).", "Activée par clé de licence Swell (achat ou pass).", "Activada con una clave de licencia Swell (compra o pass)."), 302);
+    line(swell::tr("Your key and computers: your account on swell-audio.fr", "Ta clé et tes ordinateurs : ton espace sur swell-audio.fr", "Tu clave y tus ordenadores: tu cuenta en swell-audio.fr"), 324, textDim);
 }
 
 // ───── Éditeur ─────
@@ -263,34 +295,34 @@ SpatialEditor::SpatialEditor(SpatialProcessor& p) : AudioProcessorEditor(p), pro
         addAndMakeVisible(*slider);
     }
     width.setName("big"); depth.setName("small");
-    width.setTitle("Largeur"); depth.setTitle("Profondeur");
+    width.setTitle(swell::tr("Width", "Largeur", "Anchura")); depth.setTitle(swell::tr("Depth", "Profondeur", "Profundidad"));
     widthLink = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(proc.state, "width", width);
     depthLink = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(proc.state, "depth", depth);
     width.setDoubleClickReturnValue(true, 100); depth.setDoubleClickReturnValue(true, 0);
-    width.setTooltip(utf8("Ouvre ou resserre l'image st\xc3\xa9r\xc3\xa9o. 100 % ne change rien, 0 % donne du mono. Les basses restent au centre. Double-clic : 100 %."));
-    depth.setTooltip(utf8("Recule le son dans le mix, comme s'il s'\xc3\xa9loignait. Ce n'est pas une reverb : rien ne tra\xc3\xaene. Double-clic : 0 %."));
+    width.setTooltip(swell::tr("Widens or narrows the stereo image. 100 % changes nothing, 0 % is mono. The bass stays centred. Double-click: 100 %.", "Ouvre ou resserre l'image stéréo. 100 % ne change rien, 0 % donne du mono. Les basses restent au centre. Double-clic : 100 %.", "Abre o cierra la imagen estéreo. 100 % no cambia nada, 0 % da mono. Los graves quedan en el centro. Doble clic: 100 %."));
+    depth.setTooltip(swell::tr("Pushes the sound back in the mix, as if it moved away. It's not a reverb: nothing lingers. Double-click: 0 %.", "Recule le son dans le mix, comme s'il s'éloignait. Ce n'est pas une reverb : rien ne traîne. Double-clic : 0 %.", "Aleja el sonido en la mezcla, como si se alejara. No es una reverb: nada se arrastra. Doble clic: 0 %."));
     bypass.setName("Power"); bypass.setTitle("Bypass");
     mono.setName("Round"); mono.setTitle("Mono");
     for (auto* b : {&bypass, &mono}) { b->setClickingTogglesState(true); addAndMakeVisible(*b); }
     bypassLink = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment>(proc.state, "bypass", bypass);
-    mono.setTooltip(utf8("\xc3\x89""coute ta sortie en mono, comme sur un t\xc3\xa9l\xc3\xa9phone. Ne sert qu'\xc3\xa0 v\xc3\xa9rifier : pense \xc3\xa0 l'\xc3\xa9teindre."));
-    bypass.setTooltip(utf8("Allum\xc3\xa9 : l'effet travaille. \xc3\x89teint : le son d'origine, au m\xc3\xaame volume, pour comparer."));
+    mono.setTooltip(swell::tr("Listen to your output in mono, like on a phone. For checking only: remember to turn it off.", "Écoute ta sortie en mono, comme sur un téléphone. Ne sert qu'à vérifier : pense à l'éteindre.", "Escucha tu salida en mono, como en un móvil. Solo sirve para comprobar: acuérdate de apagarlo."));
+    bypass.setTooltip(swell::tr("On: the effect is working. Off: the original sound, at the same level, to compare.", "Allumé : l'effet travaille. Éteint : le son d'origine, au même volume, pour comparer.", "Encendido: el efecto trabaja. Apagado: el sonido original, al mismo volumen, para comparar."));
     monoLink = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment>(proc.state, "mono", mono);
-    for (size_t i = 0; i < spatialPresets.size(); ++i) presets.addItem(utf8(spatialPresets[i].name), (int)i + 1);
-    presets.setTooltip(utf8("Un point de d\xc3\xa9part selon ta source (voix, guitare, pad...). Une \xc3\xa9toile appara\xc3\xaet si tu retouches un potard."));
+    for (size_t i = 0; i < spatialPresets.size(); ++i) presets.addItem(spatialPresetName((int)i), (int)i + 1);
+    presets.setTooltip(swell::tr("A starting point for your source (vocal, guitar, pad...). A star appears if you touch a knob.", "Un point de départ selon ta source (voix, guitare, pad...). Une étoile apparaît si tu retouches un potard.", "Un punto de partida según tu fuente (voz, guitarra, pad...). Aparece una estrella si tocas un control."));
     previous.setName("Prev"); next.setName("Next");
-    previous.setTooltip(utf8("Preset pr\xc3\xa9""c\xc3\xa9""dent")); next.setTooltip("Preset suivant");
+    previous.setTooltip(swell::tr("Previous preset", "Preset précédent", "Preset anterior")); next.setTooltip(swell::tr("Next preset", "Preset suivant", "Preset siguiente"));
     presets.setTitle("Preset");
     presets.onChange = [this] { if (presets.getSelectedId() > 0) proc.loadPreset(presets.getSelectedId() - 1); };
     const int count = (int)spatialPresets.size();
     previous.onClick = [this, count] { proc.loadPreset((proc.currentPreset.load() + count - 1) % count); };
     next.onClick = [this, count] { proc.loadPreset((proc.currentPreset.load() + 1) % count); };
-    previous.setTitle("Preset precedent"); next.setTitle("Preset suivant");
+    previous.setTitle(previous.getTooltip()); next.setTitle(next.getTooltip());
     for (auto* c : std::initializer_list<juce::Component*>{&presets, &previous, &next}) addAndMakeVisible(*c);
-    gear.setName("Gear"); gear.setTitle("Reglages");
-    gear.setTooltip(utf8("R\xc3\xa9glages : couleur, taille de l'interface, licence, visite guid\xc3\xa9""e."));
+    gear.setName("Gear"); gear.setTitle(swell::tr("Settings", "Réglages", "Ajustes"));
+    gear.setTooltip(swell::tr("Settings: colour, interface size, licence, guided tour.", "Réglages : couleur, taille de l'interface, licence, visite guidée.", "Ajustes: color, tamaño de la interfaz, licencia, visita guiada."));
     gear.onClick = [this] { showSettings(true); };
-    zoom.setName("Zoom"); zoom.setTitle("Taille"); zoom.setTooltip(utf8("Taille de l\xe2\x80\x99interface"));
+    zoom.setName("Zoom"); zoom.setTitle(swell::tr("Size", "Taille", "Tamaño")); zoom.setTooltip(swell::tr("Interface size", "Taille de l’interface", "Tamaño de la interfaz"));
     zoom.onClick = [this] { showZoomMenu(); };
     addAndMakeVisible(gear); addAndMakeVisible(zoom);
     addChildComponent(settingsPanel);
@@ -396,7 +428,7 @@ void SpatialEditor::refresh()
     outLevel = std::max(proc.outputPeak.exchange(0), outLevel * .88f);
     shownCorrelation += (proc.correlation.load() - shownCorrelation) * .3f;
     // Le menu affiche le preset chargé ; une étoile dès qu'un potard a bougé depuis.
-    const juce::String name = utf8(spatialPresets[(size_t)proc.currentPreset.load()].name) + (proc.presetUntouched() ? "" : " *");
+    const juce::String name = spatialPresetName(proc.currentPreset.load()) + (proc.presetUntouched() ? "" : " *");
     if (presets.getText() != name) presets.setText(name, juce::dontSendNotification);
     repaint();
 }
@@ -497,22 +529,23 @@ void SpatialEditor::drawField(juce::Graphics& g, bool active)
 
     // repères
     auto mark = [&g](const juce::String& s, juce::Point<float> at, juce::Font f, juce::Colour c) { text1(g, s, juce::Rectangle<float>(120, 18).withCentre(at), f, c); };
-    mark("Centre", polar(0, ringRadius + 16), font(13), textDim);
-    mark("Gauche", polar(-45, ringRadius + 26), font(13), textDim);
-    mark("Droite", polar(45, ringRadius + 26), font(13), textDim);
-    mark("trop large", {originX - ringRadius * .72f, originY - 12}, font(12), textFaint);
-    mark("trop large", {originX + ringRadius * .72f, originY - 12}, font(12), textFaint);
-    text1(g, "loin", {originX + 8, originY - fieldRadius + 2, 60, 16}, font(12), textFaint, juce::Justification::centredLeft);
-    text1(g, "proche", {originX + 16, originY - 20, 60, 16}, font(12), textFaint, juce::Justification::centredLeft);
+    mark(swell::tr("Centre", "Centre", "Centro"), polar(0, ringRadius + 16), font(13), textDim);
+    mark(swell::tr("Left", "Gauche", "Izquierda"), polar(-45, ringRadius + 26), font(13), textDim);
+    mark(swell::tr("Right", "Droite", "Derecha"), polar(45, ringRadius + 26), font(13), textDim);
+    const auto tooWide = swell::tr("too wide", "trop large", "demasiado ancho");
+    mark(tooWide, {originX - ringRadius * .72f, originY - 12}, font(12), textFaint);
+    mark(tooWide, {originX + ringRadius * .72f, originY - 12}, font(12), textFaint);
+    text1(g, swell::tr("far", "loin", "lejos"), {originX + 8, originY - fieldRadius + 2, 60, 16}, font(12), textFaint, juce::Justification::centredLeft);
+    text1(g, swell::tr("near", "proche", "cerca"), {originX + 16, originY - 20, 60, 16}, font(12), textFaint, juce::Justification::centredLeft);
 }
 
 // Ce que la corrélation de sortie veut dire pour l'oreille, en mots simples.
 juce::String SpatialEditor::monoVerdict() const
 {
-    if (outLevel <= .003f) return utf8("En attente de son");
-    if (shownCorrelation < 0) return utf8("Attention : perte en mono");
-    if (shownCorrelation < .25f) return utf8("Tr\xc3\xa8s large : v\xc3\xa9rifie en mono");
-    return utf8("Compatible mono");
+    if (outLevel <= .003f) return swell::tr("Waiting for sound", "En attente de son", "Esperando sonido");
+    if (shownCorrelation < 0) return swell::tr("Warning: mono loss", "Attention : perte en mono", "Atención: pérdida en mono");
+    if (shownCorrelation < .25f) return swell::tr("Very wide: check in mono", "Très large : vérifie en mono", "Muy ancho: revisa en mono");
+    return swell::tr("Mono compatible", "Compatible mono", "Compatible mono");
 }
 juce::Colour SpatialEditor::monoColour() const
 {
@@ -522,22 +555,22 @@ juce::Colour SpatialEditor::monoColour() const
 
 void SpatialEditor::drawBottom(juce::Graphics& g, bool)
 {
-    drawControlLabel(g, "LARGEUR", 247, 547, width.isMouseOverOrDragging(), 13);
-    drawControlLabel(g, "PROFONDEUR", 447, 517, depth.isMouseOverOrDragging());
-    drawControlLabel(g, utf8("\xc3\x89""COUTE"), 580, 517, mono.isMouseOver());
+    drawControlLabel(g, swell::tr("WIDTH", "LARGEUR", "ANCHURA"), 247, 547, width.isMouseOverOrDragging(), 13);
+    drawControlLabel(g, swell::tr("DEPTH", "PROFONDEUR", "PROFUNDIDAD"), 447, 517, depth.isMouseOverOrDragging());
+    drawControlLabel(g, swell::tr("LISTEN", "ÉCOUTE", "ESCUCHA"), 580, 517, mono.isMouseOver());
 
     // garde-fou mono : à droite le son tient en mono, à gauche il s'y perd
     const float x0 = 650, w = 126, y = 458;
     g.setColour(juce::Colour(0xff1a2636)); g.fillRoundedRectangle(x0, y - 2, w, 4, 2);
     g.setColour(juce::Colours::white.withAlpha(.25f)); g.fillRect(x0 + w * .5f - .5f, y - 6, 1.f, 12.f);
     g.setColour(monoColour()); g.fillEllipse(x0 + w * (shownCorrelation + 1) * .5f - 5, y - 5, 10, 10);
-    text1(g, "perte", {x0, y + 7, 60, 14}, font(11.5f), textFaint, juce::Justification::centredLeft);
-    text1(g, "tient", {x0 + w - 60, y + 7, 60, 14}, font(11.5f), textFaint, juce::Justification::centredRight);
+    text1(g, swell::tr("loss", "perte", "pérdida"), {x0, y + 7, 60, 14}, font(11.5f), textFaint, juce::Justification::centredLeft);
+    text1(g, swell::tr("holds", "tient", "aguanta"), {x0 + w - 60, y + 7, 60, 14}, font(11.5f), textFaint, juce::Justification::centredRight);
     text1(g, monoVerdict(), {x0 - 30, y + 24, w + 60, 18}, font(12.5f, true), monoColour());
     drawControlLabel(g, "MONO", x0 + w * .5f, 517);
 
-    drawLevelRow(g, utf8("Entr\xc3\xa9""e"), 814, 459, 44, meterPosition(inLevel), juce::Colour(0xffb7c0cc));
-    drawLevelRow(g, "Sortie", 814, 478, 44, meterPosition(outLevel), text);
+    drawLevelRow(g, swell::tr("Input", "Entrée", "Entrada"), 814, 459, 44, meterPosition(inLevel), juce::Colour(0xffb7c0cc));
+    drawLevelRow(g, swell::tr("Output", "Sortie", "Salida"), 814, 478, 44, meterPosition(outLevel), text);
 }
 
 void SpatialEditor::paint(juce::Graphics& g)
@@ -549,6 +582,6 @@ void SpatialEditor::paint(juce::Graphics& g)
     drawField(g, active);
     // sous l'écran : le bas protégé
     g.setColour(ok); g.fillEllipse(32, 366, 8, 8);
-    text1(g, utf8("Basses gard\xc3\xa9""es au centre"), {46, 361, 300, 18}, font(12.5f), textDim, juce::Justification::centredLeft);
+    text1(g, swell::tr("Bass kept in the centre", "Basses gardées au centre", "Graves en el centro"), {46, 361, 300, 18}, font(12.5f), textDim, juce::Justification::centredLeft);
     drawBottom(g, active);
 }

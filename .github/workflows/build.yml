@@ -18,6 +18,22 @@ jobs:
         run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release '-DCMAKE_OSX_ARCHITECTURES=arm64;x86_64' -DCMAKE_OSX_DEPLOYMENT_TARGET=11.0
       - run: cmake --build build --config Release --parallel 3
       - run: ctest --test-dir build -C Release --output-on-failure
+      - name: Check static MSVC runtime (no VCRUNTIME/MSVCP DLL)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
+          $dumpbin = & $vswhere -latest -products * -find "VC\Tools\MSVC\**\bin\Hostx64\x64\dumpbin.exe" | Select-Object -First 1
+          if (-not $dumpbin) { throw "dumpbin not found" }
+          $files = Get-ChildItem -Path build -Recurse -File -Include *.vst3,*.exe | Where-Object { $_.FullName -match '_artefacts\\Release\\(VST3|Standalone)\\' }
+          if (-not $files) { throw "No built .vst3 binary found" }
+          $bad = @()
+          foreach ($f in $files) {
+            $deps = (& $dumpbin /nologo /dependents $f.FullName | Out-String)
+            Write-Output "== $($f.FullName)"; Write-Output $deps
+            if ($deps -match '(?i)(vcruntime|msvcp|api-ms-win-crt)') { $bad += $f.FullName }
+          }
+          if ($bad.Count -gt 0) { throw "Dynamic MSVC runtime still linked: $($bad -join ', ')" }
       - name: Package macOS bundles with executable permissions
         if: runner.os == 'macOS'
         run: |

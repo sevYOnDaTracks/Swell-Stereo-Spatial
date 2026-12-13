@@ -204,7 +204,7 @@ int main(int argc, char** argv)
             p.setCurrentProgram(i);
             const auto& preset = spatialPresets[(size_t)i];
             require(p.getCurrentProgram() == i && std::abs(get(p, "width") - preset.width) < .01f && std::abs(get(p, "depth") - preset.depth) < .01f && p.presetUntouched(), "Rappel de preset echoue");
-            require(p.getProgramName(i) == juce::String::fromUTF8(preset.name), "Nom de preset incorrect");
+            require(p.getProgramName(i) == spatialPresetName(i) && p.getProgramName(i).isNotEmpty(), "Nom de preset incorrect");
         }
         require(get(p, "mono") > .5f, "Un preset ne doit pas toucher a Mono");
         p.loadPreset(6); set(p, "depth", 30);

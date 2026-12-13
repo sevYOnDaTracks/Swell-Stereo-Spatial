@@ -13,7 +13,7 @@ public:
     std::function<void()> onFinished;
 private:
     int step = 0;
-    juce::TextButton skip{"Passer"}, next{"Suivant"};
+    juce::TextButton skip{swell::tr("Skip", "Passer", "Omitir")}, next{swell::tr("Next", "Suivant", "Siguiente")};
     void showStep(int);
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(TutorialOverlay)
 };
@@ -33,7 +33,7 @@ private:
     int theme = 0;
     juce::String version;
     std::array<juce::TextButton, 3> sizes; // 75, 100, 125 %
-    juce::TextButton tour{"Revoir la visite"}, close{"Fermer"};
+    juce::TextButton tour{swell::tr("Replay the tour", "Revoir la visite", "Repetir la visita")}, close{swell::tr("Close", "Fermer", "Cerrar")};
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(SettingsOverlay)
 };
 

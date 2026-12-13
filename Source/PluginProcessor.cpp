@@ -10,8 +10,8 @@ juce::AudioProcessorValueTreeState::ParameterLayout SpatialProcessor::layout()
 {
     juce::AudioProcessorValueTreeState::ParameterLayout result;
     const auto percent = juce::AudioParameterFloatAttributes().withLabel("%");
-    result.add(std::make_unique<juce::AudioParameterFloat>(juce::ParameterID{"width", 1}, "Largeur", juce::NormalisableRange<float>(0, 200, .1f), 100.f, percent));
-    result.add(std::make_unique<juce::AudioParameterFloat>(juce::ParameterID{"depth", 1}, "Profondeur", juce::NormalisableRange<float>(0, 100, .1f), 0.f, percent));
+    result.add(std::make_unique<juce::AudioParameterFloat>(juce::ParameterID{"width", 1}, swell::tr("Width", "Largeur", "Anchura"), juce::NormalisableRange<float>(0, 200, .1f), 100.f, percent));
+    result.add(std::make_unique<juce::AudioParameterFloat>(juce::ParameterID{"depth", 1}, swell::tr("Depth", "Profondeur", "Profundidad"), juce::NormalisableRange<float>(0, 100, .1f), 0.f, percent));
     result.add(std::make_unique<juce::AudioParameterBool>(juce::ParameterID{"mono", 1}, "Mono", false));
     result.add(std::make_unique<juce::AudioParameterBool>(juce::ParameterID{"bypass", 1}, "Bypass", false));
     return result;
